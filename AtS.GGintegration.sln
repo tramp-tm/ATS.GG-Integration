@@ -1,0 +1,17 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# 
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AtS.GGintegration", "AtS.GGintegration.csproj", "{E08B8A6F-AE34-40AB-964D-49E00EF4B727}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E08B8A6F-AE34-40AB-964D-49E00EF4B727}.Debug|Any CPU.ActiveCfg = BIE_Cpp|Any CPU
+		{E08B8A6F-AE34-40AB-964D-49E00EF4B727}.Debug|Any CPU.Build.0 = BIE_Cpp|Any CPU
+		{E08B8A6F-AE34-40AB-964D-49E00EF4B727}.Release|Any CPU.ActiveCfg = BIE_Cpp|Any CPU
+		{E08B8A6F-AE34-40AB-964D-49E00EF4B727}.Release|Any CPU.Build.0 = BIE_Cpp|Any CPU
+	EndGlobalSection
+EndGlobal

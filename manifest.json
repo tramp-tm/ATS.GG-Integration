@@ -1,0 +1,7 @@
+{
+  "name": "ATS.GG-Integration",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/tramp-tm/ATS.GG-Integration",
+  "description": "A donation based interactive with GoodgameRu.",
+  "dependencies": ["BepInEx-BepInExPack-5.4.2100", "ATS_API_Devs-API-3.5.0"]
+}
