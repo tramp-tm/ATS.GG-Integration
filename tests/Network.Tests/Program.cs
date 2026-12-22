@@ -8,8 +8,15 @@ const string joined = """{"type":"success_join","data":{"channel_id":"42"}}""";
 const string pay = """{"type":"payment","data":{"channel_id":42,"amount":"9.99"}}""";
 const string chat = """{"type":"message","data":{"channel_id":42,"user_id":1,"user_name":"viewer","message_id":5,"text":"hello"}}""";
 const string pong = """{"type":"pong","answer":"pong"}""";
+if (args is ["--mock"])
+{
+    await MockScenario.Run();
+    return;
+}
 if (args is ["--live", var channel])
 {
+    if (Environment.GetEnvironmentVariable("ATS_GG_MOCK") == "1")
+        throw new InvalidOperationException("Unset ATS_GG_MOCK before testing the live endpoint.");
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
     var live = new GoodGameClient(channel, _ => { }, Console.WriteLine);
     var task = live.RunAsync(timeout.Token);

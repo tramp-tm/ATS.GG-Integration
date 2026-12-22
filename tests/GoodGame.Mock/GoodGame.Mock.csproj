@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="panel.html" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../Shared/AmountParser.cs" />
+    <Compile Include="../../GoodGame/MockEndpoint.cs" />
+  </ItemGroup>
+</Project>

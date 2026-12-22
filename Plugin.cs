@@ -1,4 +1,5 @@
 using System;
+using AtS.GGintegration.UI;
 using AtS.GGintegration.ws_client;
 using BepInEx;
 using Eremite.Controller;
@@ -19,6 +20,8 @@ namespace AtS.GGintegration
         private PluginConfig? _settings;
         private GameController? _settlement;
         private DonatClient? _client;
+        private StatusPanel? _panel;
+        private SessionLog? _log;
         private string? _currentChannel;
         private bool _active;
 
@@ -29,6 +32,7 @@ namespace AtS.GGintegration
             try
             {
                 _settings = new PluginConfig(Config, LogWarning);
+                _panel = new StatusPanel(_settings);
                 _harmony = new Harmony(PluginInfo.PLUGIN_GUID);
                 _harmony.PatchAll(typeof(Plugin));
                 _active = true;
@@ -46,8 +50,15 @@ namespace AtS.GGintegration
         private void Deactivate()
         {
             _active = false;
+            EndSettlement();
+        }
+
+        private void EndSettlement()
+        {
             _settlement = null;
             StopClient();
+            _log = null;
+            _panel?.Reset();
         }
 
         private void OnDestroy()
@@ -71,7 +82,7 @@ namespace AtS.GGintegration
         {
             var owner = Instance;
             if (owner == null || !owner._active || __instance == null || ReferenceEquals(owner._settlement, __instance)) return;
-            owner.StopClient();
+            owner.EndSettlement();
             owner._settlement = __instance;
             owner.RefreshClient();
         }
@@ -82,8 +93,7 @@ namespace AtS.GGintegration
         {
             var owner = Instance;
             if (owner == null || !owner._active || !ReferenceEquals(owner._settlement, __instance)) return;
-            owner._settlement = null;
-            owner.StopClient();
+            owner.EndSettlement();
         }
 
         private void StopClient()
@@ -104,13 +114,18 @@ namespace AtS.GGintegration
             if (channel == null) return;
             // Retry a failed initialization on a settings or settlement change, not every frame.
             _currentChannel = channel;
+            _log = new SessionLog(channel);
             try
             {
-                var next = new DonatClient(channel, _settings, CanExecute);
+                var next = new DonatClient(channel, _settings, CanExecute, _log);
                 next.Start();
                 _client = next;
             }
-            catch (Exception ex) { Logger.LogError(ex); }
+            catch (Exception ex)
+            {
+                _log.Close();
+                Logger.LogError(ex);
+            }
         }
 
         private bool IsCurrentSettlement() =>
@@ -125,9 +140,24 @@ namespace AtS.GGintegration
             return _settlement!.GameServices?.TimeScaleService is TimeScaleService time && !time.IsLocked();
         }
 
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) _panel?.ReleaseKey();
+        }
+
+        private void OnGUI()
+        {
+            if (!_active || _panel == null || !_panel.HandleKey()) return;
+            var state = !IsCurrentSettlement() ? "Нет поселения" :
+                _settlement!.GameServices?.TimeScaleService is not TimeScaleService time ? "Сервис времени недоступен" :
+                time.IsLocked() ? "Исполнение заблокировано" : "Исполнение разрешено";
+            _panel.Draw(_client, _log, state);
+        }
+
         private void Update()
         {
             if (!_active) return;
+            if (!ReferenceEquals(_settlement, null) && _settlement == null) EndSettlement();
             RefreshClient();
             _client?.Drain();
         }

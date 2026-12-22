@@ -106,9 +106,15 @@ internal static class Program
         {
             if (warning.Contains("GiftFood")) debug.Value = true;
         });
-        var actions = config.Entries.Keys.Where(k => k.StartsWith("Actions/"));
-        Check(actions.SequenceEqual(Enum.GetNames<GameAction>().Select(name => "Actions/" + name)),
-            "all actions registered in declared priority order");
+        var actions = config.Entries.Keys.Where(k => k.StartsWith("Actions/")).ToArray();
+        Check(actions.ToHashSet().SetEquals(Enum.GetNames<GameAction>().Select(name => "Actions/" + name)),
+            "all actions registered");
+        Check(actions.SequenceEqual(DonationCatalog.All.Select(item => "Actions/" + item.Key)) &&
+            DonationCatalog.All.All(item => config.Descriptions["Actions/" + item.Key] == item.Description),
+            "config uses catalog order and descriptions");
+        Check(actions.All(key => config.Entries[key] is BepInEx.Configuration.ConfigEntry<int> { Value: 0 } &&
+            config.Descriptions[key].Contains("0 = disabled") && !config.Descriptions[key].Contains("Priority")),
+            "all actions start disabled and describe the price without priority numbers");
         Check(settings.Channel == "42", "numeric channel trimmed at startup");
         config.Bind("Actions", "GiftGold", 0, "").Value = 10;
         config.Bind("Actions", "GiftFood", 0, "").Value = 10;
@@ -118,6 +124,16 @@ internal static class Program
         Check(settings.Channel == null, "forum chat rejected");
         channel.Value = "cup:642ab9c7cddb590015abe39f.298fcf07-e5a5-45b9-b325-5cb81eb8f625";
         Check(settings.Channel == null, "tournament chat rejected");
+    }
+
+    static string Draw(Plugin plugin, UnityEngine.EventType type = UnityEngine.EventType.Repaint,
+        UnityEngine.KeyCode key = UnityEngine.KeyCode.F8, string click = null)
+    {
+        UnityEngine.Event.current = new() { type = type, keyCode = key };
+        UnityEngine.GUI.Lines.Clear();
+        UnityEngine.GUI.Click = click;
+        Invoke(plugin, "OnGUI");
+        return string.Join("\n", UnityEngine.GUI.Lines);
     }
 
     static void Sessions()
@@ -155,6 +171,9 @@ internal static class Program
         Start(first);
         Tick();
         Check(WebsocketClient.Started.IsEmpty && GameBridge.Created == 0, "disabled session stays idle");
+        Check(Draw(host) == "" && Draw(host, UnityEngine.EventType.KeyDown).Contains("Выключено"), "panel opens by F8 even when disabled");
+        Check(Draw(host, UnityEngine.EventType.KeyDown) != "", "key repeat does not toggle panel");
+        Draw(host, UnityEngine.EventType.KeyUp);
         enabled.Value = true;
         channel.Value = " ";
         Tick();
@@ -180,7 +199,13 @@ internal static class Program
         ws.Receive(pay);
         Tick();
         Check(GameBridge.Awards == 0, "foreign join cannot activate payments");
+        Check(!Draw(host).Contains("Онлайн"), "panel waits for matching join");
         ws.Receive(joined);
+        var online = Draw(host);
+        Check(online.Contains("Онлайн") && online.Contains("Вход на канал 42") && online.Contains("Соединение установлено"), "panel tracks handshake");
+        ws.Receive(pay.Replace("10", "777").Replace("null", "\"<b>test</b>\""));
+        var unmatched = Draw(host);
+        Check(unmatched.Contains("777") && unmatched.Contains("нет действия") && unmatched.Contains("test") && !unmatched.Contains("<b>"), "unmatched donation and safe comment");
         ws.Receive(chat);
         ws.Receive(chat.Replace("!donate 10", "!donate"));
         ws.Receive(welcome);
@@ -210,6 +235,8 @@ internal static class Program
         ws.Receive(pay);
         Tick();
         Check(GameBridge.Awards == 3, "locked settlement holds pending payment until exit");
+        var locked = Draw(host);
+        Check(locked.Contains("Очередь: 1") && locked.Contains("заблокировано") && locked.Contains("GiftGold") && locked.Contains("guest"), "panel shows pending work under lock");
         WebsocketClient.FailStop = true;
         Stop(first);
         Stop(first);
@@ -225,6 +252,9 @@ internal static class Program
         ws.Receive(pay);
         Tick();
         Check(GameBridge.Awards == 3 && next.Disposals == 0, "old queue, callbacks and late stop isolated");
+        Check(!Draw(host, UnityEngine.EventType.KeyDown).Contains("guest"), "panel does not transfer donations to next settlement");
+        Draw(host, UnityEngine.EventType.KeyUp);
+        Check(Draw(host, UnityEngine.EventType.KeyDown) == "", "F8 closes panel");
         next.Receive(welcome);
         Wait(() => !next.Joins.IsEmpty, "second join");
         next.Receive(joined);
@@ -260,6 +290,8 @@ internal static class Program
         Invoke(reconnect, "Awake");
         Start(first);
         Wait(() => WebsocketClient.Started.Count == 4 && WebsocketClient.Started.Last().Disposals == 1, "start failure");
+        Wait(() => Draw(reconnect, UnityEngine.EventType.KeyDown).Contains("Повтор через"), "panel retry countdown");
+        Draw(reconnect, UnityEngine.EventType.KeyUp);
         WebsocketClient.FailStart = false;
         Wait(() => WebsocketClient.Started.Count == 5, "retry");
         var retry = WebsocketClient.Started.Last();
@@ -271,7 +303,8 @@ internal static class Program
         retry.Receive(chat);
         Invoke(reconnect, "Update");
         Check(GameBridge.Awards == 5, "debug command after retry");
-        Check(GameBridge.LastTooltip.Contains("Инициатор: guest"), "successful gift tooltip names viewer");
+        Check(Draw(reconnect).Contains("GiftGold: выполнено"), "panel includes debug donation outcome");
+        Check(GameBridge.LastNews == "guest передал янтарь" && GameBridge.LastTooltip == "1 amber", "gift details without viewer");
         time.Paused = true;
         time.Locked = true;
         retry.Receive(chat);
@@ -377,13 +410,57 @@ internal static class Program
         Invoke(reconnect, "Update");
         Check(GameBridge.Thefts.SequenceEqual(new[] { GameAction.StealFood, GameAction.StealAllFood }),
             "both theft actions execute at unlocked zero speed without opt-in");
+        reconnect.Config.Bind("Actions", "BloodFlower", 0, "").Value = 60;
+        time.Locked = true;
+        for (int i = 0; i < 5; i++) recovered.Receive(pay.Replace("10", "60"));
+        Invoke(reconnect, "Update");
+        Check(SpawnActions.Flowers == 0, "time lock defers flower spawns");
+        time.Locked = false;
+        Invoke(reconnect, "Update");
+        Check(SpawnActions.Flowers == 5 && GameBridge.LastNews == "guest вырастил багряный цветок" &&
+            GameBridge.LastTooltip == "Багряный цветок (дубль)", "one flower per payment at zero speed without a cap");
+        reconnect.Config.Bind("Actions", "RandomOre", 0, "").Value = 61;
+        recovered.Receive(pay.Replace("10", "61"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest выкопал шахту" && GameBridge.LastTooltip == "Залежи (1): Уголь",
+            "configured ore payment at zero speed");
+        reconnect.Config.Bind("Actions", "WanderingTrader", 0, "").Value = 63;
+        recovered.Receive(pay.Replace("10", "63"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest привёл бродячего торговца" && GameBridge.LastTooltip == "Шаман",
+            "configured wandering trader payment at zero speed");
+        reconnect.Config.Bind("Actions", "SmallCache", 0, "").Value = 62;
+        recovered.Receive(pay.Replace("10", "62"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest нашел клад" && GameBridge.LastTooltip == "Малый позабытый тайник",
+            "configured cache payment at zero speed");
+        reconnect.Config.Bind("Actions", "Riot", 0, "").Value = 42;
+        time.Locked = true;
+        recovered.Receive(pay.Replace("10", "42"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest нашел клад", "time lock defers riot");
+        time.Locked = false;
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest устроил бунт" && GameBridge.LastTooltip == "Освобождено рабочих мест: 2",
+            "configured riot payment at zero speed");
+        reconnect.Config.Bind("Actions", "UpQueen", 0, "").Value = 70;
+        reconnect.Config.Bind("Actions", "DownQueen", 0, "").Value = 71;
+        time.Locked = true;
+        recovered.Receive(pay.Replace("10", "70.99"));
+        recovered.Receive(pay.Replace("10", "71"));
+        Invoke(reconnect, "Update");
+        Check(QueenActions.Changes.Count == 0, "time lock defers impatience changes");
+        time.Locked = false;
+        Invoke(reconnect, "Update");
+        Check(QueenActions.Changes.SequenceEqual(new[] { 1, -1 }) && GameBridge.LastNews == "guest успокоил Королеву",
+            "configured impatience payments run in order at zero speed");
         reconnect.Config.Bind("Actions", "TraderArrival", 0, "").Value = 32;
         GameBridge.NoTarget = true;
         int beforeTrader = GameBridge.Notifications;
         recovered.Receive(pay.Replace("10", "32"));
         Invoke(reconnect, "Update");
-        Check(GameBridge.Notifications == beforeTrader + 1 && GameBridge.LastNews == "Вызов торговца не выполнен" &&
-            GameBridge.LastTooltip == "Торговец уже в поселении.\nИнициатор: guest",
+        Check(GameBridge.Notifications == beforeTrader + 1 && GameBridge.LastNews == "guest попытался призвать торговца" &&
+            GameBridge.LastTooltip == "Основной торговец уже назначен или находится в поселении.",
             "trader already present is announced immediately at zero speed");
         time.Paused = false;
         Invoke(reconnect, "Update");
@@ -393,7 +470,7 @@ internal static class Program
         recovered.Receive(pay);
         Invoke(reconnect, "Update");
         GameBridge.NoTarget = false;
-        Check(GameBridge.Notifications == notifications + 2 && GameBridge.LastTooltip.Contains("янтар") &&
+        Check(GameBridge.Notifications == notifications + 2 && GameBridge.LastTooltip == "Янтарь недоступен." &&
             GameBridge.Awards == beforeBurst + 18 &&
             reconnect.Logger.Lines.Count(s => s.Contains("GiftGold execution: NoTarget")) == 1,
             "no target informs player for each attempt, logs once, never compensates");
@@ -413,10 +490,10 @@ internal static class Program
         Invoke(reconnect, "Update");
         GameBridge.FailAfterRemoval = false;
         Invoke(reconnect, "Update");
-        Check(GameBridge.Destroyed.Count == removed + 1 && GameBridge.Notifications == notifications + 1 &&
+        Check(GameBridge.Destroyed.Count == removed + 1 && GameBridge.Notifications == notifications + 2 &&
             GameBridge.Awards == beforeBurst + 20 && reconnect.Logger.Lines.Any(s =>
                 s.Contains("DestroyBuilding execution: ruin creation failed")),
-            "partial failure logged without success or replay; next payment still runs");
+            "partial failure logged and published without replay; next payment still runs");
         int total = GameBridge.Awards;
         recovered.Receive(pay);
         recovered.Receive(pay);
@@ -464,11 +541,11 @@ internal static class Program
     {
         int warnings = 0;
         var queue = new CommandQueue(_ => warnings++);
-        GameCommand Item(int id) => new(GameAction.GiftGold, new("42", 10, id, null, null));
+        GameCommand Item(int id) => new(GameAction.GiftGold, id.ToString());
         for (int i = 0; i < 1026; i++) queue.Enqueue(Item(i));
         Check(warnings == 1, "queue full warns once per overflow burst");
         var ids = new System.Collections.Generic.List<long?>();
-        void Record(GameCommand cmd) => ids.Add(cmd.Donation.UserId);
+        void Record(GameCommand cmd) => ids.Add(long.Parse(cmd.UserName));
         queue.Drain(() => false, Record);
         Check(ids.Count == 0, "full queue cannot override time lock");
         queue.Drain(() => true, Record);
@@ -499,6 +576,48 @@ internal static class Program
         Check(ids.SequenceEqual(new long?[] { 1, 2 }), "network can enqueue during an action; only consumer executes FIFO");
     }
 
+    static void PanelSession()
+    {
+        var journal = new SessionLog("42");
+        for (int i = 0; i < 150; i++) journal.Write($"entry {i}");
+        var lines = journal.Read().Lines;
+        Check(lines.Length == 100 && lines[0].EndsWith("entry 149") && lines.Last().EndsWith("entry 50"), "session log is bounded and newest first");
+        journal.Close();
+        journal.Write("late", true);
+        Check(journal.Read().Lines[0].Contains("отключён") && journal.Read().Error == "", "closed log ignores late writes");
+        journal.Clear();
+        Check(journal.Read().Lines.Length == 0, "clear removes journal entries");
+        var plugin = new Plugin();
+        plugin.Config.Bind("GoodGame", "ChannelId", "42", "");
+        plugin.Config.Bind("Actions", "GiftGold", 10, "");
+        plugin.Config.Bind("Actions", "GiftFood", 10, "");
+        Invoke(plugin, "Awake");
+        var game = new GameController();
+        GameController.Instance = game;
+        int started = WebsocketClient.Started.Count;
+        Invoke(null, "HookEveryGameStart", game);
+        Wait(() => WebsocketClient.Started.Count > started, "panel session");
+        var socket = WebsocketClient.Started.Last();
+        socket.Receive("""{"type":"welcome","data":{"protocolVersion":2}}""");
+        socket.Receive("""{"type":"success_join","data":{"channel_id":"42"}}""");
+        socket.Receive("""{"type":"payment","data":{"channel_id":"42","amount":"10"}}""");
+        Draw(plugin, UnityEngine.EventType.KeyDown);
+        var prices = Draw(plugin, click: "Действия");
+        Check(prices.Contains("GiftGold") && prices.Contains("GiftFood") && prices.Contains("конфликт"), "panel identifies price winner and conflict");
+        Draw(plugin, click: "Переподключить");
+        Wait(() => WebsocketClient.Started.Count == started + 2, "manual reconnect");
+        var awards = GameBridge.Awards;
+        Invoke(plugin, "Update");
+        Check(socket.Disposals == 1 && GameBridge.Awards == awards + 1, "manual reconnect keeps queue and replaces socket");
+        Draw(plugin, click: "Выключить");
+        Invoke(plugin, "Update");
+        Check(Draw(plugin).Contains("Выключено"), "disable from panel");
+        Draw(plugin, UnityEngine.EventType.KeyUp);
+        plugin.Config.Bind("GoodGame", "PanelKey", UnityEngine.KeyCode.F8, "").Value = UnityEngine.KeyCode.F9;
+        Check(Draw(plugin, UnityEngine.EventType.KeyDown) != "" && Draw(plugin, UnityEngine.EventType.KeyDown, UnityEngine.KeyCode.F9) == "", "rebind hotkey without restart");
+        Invoke(plugin, "OnDestroy");
+    }
+
     static int Main()
     {
         try
@@ -514,6 +633,7 @@ internal static class Program
             QueueLimits();
             Configuration();
             Sessions();
+            PanelSession();
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         return failures == 0 ? 0 : 1;

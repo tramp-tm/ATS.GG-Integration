@@ -8,7 +8,8 @@ namespace AtS.GGintegration.GoodGame;
 
 internal sealed class ChatSocket : IChatSocket
 {
-    private static readonly Uri Endpoint = new("wss://chat-1.goodgame.ru/chat2/");
+    internal static readonly Uri Endpoint = new(Environment.GetEnvironmentVariable("ATS_GG_MOCK") == "1"
+        ? $"ws://{MockEndpoint.Host}/chat2/" : "wss://chat-1.goodgame.ru/chat2/");
     private readonly ClientWebSocket _socket = new();
     private const int _maxMessageBytes = 64 * 1024;
     // One extra byte distinguishes overflow from an empty final continuation.

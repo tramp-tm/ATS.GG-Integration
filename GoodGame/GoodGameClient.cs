@@ -12,13 +12,19 @@ internal enum ConnectionState { Stopped, Connecting, AwaitingWelcome, Joining, C
 
 internal sealed class GoodGameClient(string channel, Action<Incoming> receive, Action<string> warn,
     Func<IChatSocket>? createSocket = null, int timeoutMs = 10000, int heartbeatMs = 20000,
-    Func<int, CancellationToken, Task>? delay = null)
+    Func<int, CancellationToken, Task>? delay = null, Action<ConnectionState, int>? changed = null)
 {
     private volatile ConnectionState _state;
     private int _running;
     private int _pongs;
     public ConnectionState State => _state;
     public int Pongs => Volatile.Read(ref _pongs);
+
+    private void Transition(ConnectionState state, int retryMs = 0)
+    {
+        _state = state;
+        changed?.Invoke(state, retryMs);
+    }
 
     public async Task RunAsync(CancellationToken token)
     {
@@ -41,7 +47,7 @@ internal sealed class GoodGameClient(string channel, Action<Incoming> receive, A
                     if (_state == ConnectionState.Connected) retryMs = 1000;
                     warn($"GoodGame {_state}: {ex.GetType().Name}; retry in {retryMs / 1000}s");
                 }
-                _state = ConnectionState.Backoff;
+                Transition(ConnectionState.Backoff, retryMs);
                 await (delay ?? Task.Delay)(retryMs, token).ConfigureAwait(false);
                 retryMs = Math.Min(60000, retryMs * 2);
             }
@@ -49,20 +55,20 @@ internal sealed class GoodGameClient(string channel, Action<Incoming> receive, A
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally
         {
-            _state = ConnectionState.Stopped;
+            Transition(ConnectionState.Stopped);
             Volatile.Write(ref _running, 0);
         }
     }
 
     private async Task ConnectOnceAsync(CancellationToken token)
     {
-        _state = ConnectionState.Connecting;
+        Transition(ConnectionState.Connecting);
         using var socket = createSocket?.Invoke() ?? new ChatSocket();
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
         var ct = attempt.Token;
         attempt.CancelAfter(timeoutMs);
         await socket.ConnectAsync(ct).ConfigureAwait(false);
-        _state = ConnectionState.AwaitingWelcome;
+        Transition(ConnectionState.AwaitingWelcome);
         attempt.CancelAfter(timeoutMs);
         var invalid = false;
         Task? nextPing = null;
@@ -98,12 +104,12 @@ internal sealed class GoodGameClient(string channel, Action<Incoming> receive, A
                             warn($"Unsupported GoodGame protocol {greeting.ProtocolVersion}");
                             return;
                         }
-                        _state = ConnectionState.Joining;
+                        Transition(ConnectionState.Joining);
                         attempt.CancelAfter(timeoutMs);
                         await socket.SendAsync(Encoder.Encode(new Join(channel)), ct).ConfigureAwait(false);
                         break;
                     case JoinSuccess joined when _state == ConnectionState.Joining && joined.ChannelId == channel:
-                        _state = ConnectionState.Connected;
+                        Transition(ConnectionState.Connected);
                         attempt.CancelAfter(timeoutMs);
                         await socket.SendAsync(Encoder.Encode(new Ping()), ct).ConfigureAwait(false);
                         break;

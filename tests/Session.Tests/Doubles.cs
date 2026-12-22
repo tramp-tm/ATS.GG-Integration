@@ -66,11 +66,16 @@ namespace BepInEx.Configuration
     {
         public bool Fail;
         public Dictionary<string, object> Entries = new();
+        public Dictionary<string, string> Descriptions = new();
         public ConfigEntry<T> Bind<T>(string section, string key, T value, string description)
         {
             if (Fail) throw new InvalidOperationException("config unavailable");
             key = section + "/" + key;
-            if (!Entries.ContainsKey(key)) Entries[key] = new ConfigEntry<T> { Value = value };
+            if (!Entries.ContainsKey(key))
+            {
+                Entries[key] = new ConfigEntry<T> { Value = value };
+                Descriptions[key] = description;
+            }
             return (ConfigEntry<T>)Entries[key];
         }
         public void Reload() {}
@@ -127,28 +132,91 @@ namespace AtS.GGintegration.Game
         public static string LastNews, LastTooltip;
         internal static readonly List<GameAction> Thefts = new();
         public static readonly List<int> Destroyed = new();
-        internal ActionResult Execute(GameAction action)
+        internal ActionResult Execute(GameAction action) => DonationCatalog.Get(action).Execute();
+    }
+
+    internal static class StorageActions
+    {
+        public static ActionResult GiftRandom(GameAction action, int amount) => throw new NotSupportedException();
+
+        public static ActionResult StealRandom(GameAction action, int percent)
         {
-            if (NoTarget) return ActionResult.NoTarget;
-            if (action is GameAction.StealFood or GameAction.StealAllFood)
-            {
-                Thefts.Add(action);
-                return ActionResult.Transferred(new Eremite.Model.Good("fish", 2));
-            }
-            if (action == GameAction.DestroyBuilding)
-            {
-                Destroyed.Add(1);
-                if (FailAfterRemoval) return ActionResult.Failed("ruin creation failed");
-                return ActionResult.Applied("destroy");
-            }
-            if (action != GameAction.GiftGold) throw new Exception();
-            if (FailNext) { FailNext = false; throw new InvalidOperationException("award failed"); }
-            Awards++;
-            AfterAward?.Invoke();
-            return ActionResult.Transferred(new Eremite.Model.Good("amber", 1));
+            GameBridge.Thefts.Add(action);
+            return ActionResult.Transferred(new Eremite.Model.Good("grain", 1));
+        }
+
+        public static ActionResult StealAllFood()
+        {
+            GameBridge.Thefts.Add(GameAction.StealAllFood);
+            return ActionResult.Transferred(new Eremite.Model.Good("fish", 2));
+        }
+
+        public static ActionResult GiftGold(int amount)
+        {
+            if (GameBridge.NoTarget) return ActionResult.NoTarget;
+            if (GameBridge.FailNext) { GameBridge.FailNext = false; throw new InvalidOperationException("award failed"); }
+            GameBridge.Awards += amount;
+            GameBridge.AfterAward?.Invoke();
+            return ActionResult.Transferred(new Eremite.Model.Good("amber", amount));
         }
     }
+
+    internal static class BuildingActions
+    {
+        public static ActionResult DestroyRoads() => throw new NotSupportedException();
+        public static ActionResult RuinBuilding()
+        {
+            GameBridge.Destroyed.Add(1);
+            if (GameBridge.FailAfterRemoval) return ActionResult.Partial("ruin creation failed", "Хижина");
+            return ActionResult.Applied("destroy");
+        }
+    }
+
+    internal static class OreActions
+    {
+        public static ActionResult Dig() => ActionResult.Applied("Залежи (1): Уголь");
+    }
+
+    internal static class QueenActions
+    {
+        public static readonly List<int> Changes = new();
+        public static ActionResult Change(int points)
+        {
+            Changes.Add(points);
+            return ActionResult.Applied("Нетерпение Королевы");
+        }
+    }
+
+    internal static class SpawnActions
+    {
+        public static ActionResult SmallCache() => ActionResult.Applied("Малый позабытый тайник");
+        public static ActionResult WanderingTrader() => ActionResult.Applied("Шаман");
+        public static int Flowers;
+        public static ActionResult BloodFlower()
+        {
+            Flowers++;
+            return ActionResult.Applied("Багряный цветок (дубль)");
+        }
+    }
+
+    internal static class TradeActions
+    {
+        public static ActionResult CallTrader() => GameBridge.NoTarget ? ActionResult.NoTarget : ActionResult.Applied();
+    }
+
+    internal static class VillagerActions
+    {
+        public static ActionResult Riot() => ActionResult.Applied("Освобождено рабочих мест: 2");
+        public static ActionResult Spawn() => throw new NotSupportedException();
+        public static ActionResult Exile() => throw new NotSupportedException();
+    }
 }
+namespace UnityEngine { public class Sprite { } }
+namespace Eremite
+{
+    public interface IBroadcaster { }
+}
+
 namespace Eremite.Model
 {
     public record Good(string Name, int Amount)
@@ -166,7 +234,7 @@ namespace Eremite.Services
     }
     public class NewsDouble
     {
-        public void PublishNews(string title, string description)
+        public void PublishNews(string title, string description, UnityEngine.Sprite icon = null, IBroadcaster broadcaster = null)
         {
             if (GameBridge.FailNews) throw new InvalidOperationException("news failed");
             GameBridge.LastNews = title;

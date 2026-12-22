@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AtS.GGintegration.Game;
 using AtS.GGintegration.Interaction;
 using BepInEx.Configuration;
+using UnityEngine;
 
 namespace AtS.GGintegration;
 
@@ -14,12 +16,16 @@ internal sealed class PluginConfig : IDisposable
     private readonly ConfigEntry<string> _channelId;
     private readonly ConfigEntry<bool> _enable;
     private readonly ConfigEntry<bool> _debug;
+    private readonly ConfigEntry<KeyCode> _panelKey;
     private readonly (GameAction Action, ConfigEntry<int> Price)[] _prices;
     private volatile InteractionSettings _snapshot;
     private volatile string? _channel;
 
     public InteractionSettings Snapshot => _snapshot;
     public string? Channel => _channel;
+    public bool Enabled { get => _enable.Value; set => _enable.Value = value; }
+    public KeyCode PanelKey => _panelKey.Value;
+    public string[] PriceLines { get; private set; } = [];
 
     internal sealed class InteractionSettings(bool debug, InteractionEngine rules)
     {
@@ -32,26 +38,11 @@ internal sealed class PluginConfig : IDisposable
         _warn = warn;
         _channelId = config.Bind("GoodGame", "ChannelId", "", "Numeric GoodGame channel ID only, not a name or URL");
         _enable = config.Bind("GoodGame", "Enable", true, "Connect inside settlements");
+        _panelKey = config.Bind("GoodGame", "PanelKey", KeyCode.F8, "Toggle the GoodGame status and session log window");
         _debug = config.Bind("GoodGame", "DEBUG", false, "Allow EVERY viewer to simulate payments with !donate");
 
-        (GameAction, ConfigEntry<int>) Bind(GameAction action, string description) =>
-            (action, config.Bind("Actions", action.ToString(), 0,
-                $"{description}. Triggering donation amount. 0 = disabled."));
-
-        _prices =
-        [
-            Bind(GameAction.GiftGold, "Get 1 amber"),
-            Bind(GameAction.GiftGoods, "Get 10 units of a random basic resource, such as wood or clay"),
-            Bind(GameAction.GiftGoodGoods, "Get 10 units of a random advanced good, such as planks or fabric"),
-            Bind(GameAction.StealFood, "Remove the entire stock of one randomly chosen food type"),
-            Bind(GameAction.StealAllFood, "Remove all raw and prepared food from storage"),
-            Bind(GameAction.GiftFood, "Get 10 units of one random raw or prepared food"),
-            Bind(GameAction.DestroyRoads, "Destroy all roads"),
-            Bind(GameAction.DestroyBuilding, "Turn one random eligible completed building into a ruin"),
-            Bind(GameAction.TraderArrival, "Call a random trader unless the main trader is already visiting"),
-            Bind(GameAction.NewVillager, "Add one newcomer"),
-            Bind(GameAction.ExpelVillager, "Expel one random settler, never the last")
-        ];
+        _prices = DonationCatalog.All.Select(item =>
+            (item.Key, config.Bind("Actions", item.Key.ToString(), 0, item.Description))).ToArray();
         _snapshot = new InteractionSettings(_debug.Value, BuildRules(_warn));
         ValidateChannel(this, EventArgs.Empty);
         foreach (var entry in _prices) entry.Price.SettingChanged += PricesChanged;
@@ -60,8 +51,16 @@ internal sealed class PluginConfig : IDisposable
         _channelId.SettingChanged += ValidateChannel;
     }
 
-    private InteractionEngine BuildRules(Action<string> warn) =>
-        new(_prices.Select(p => (p.Action, p.Price.Value)), warn);
+    private InteractionEngine BuildRules(Action<string> warn)
+    {
+        var prices = _prices.Select(p => (p.Action, Price: p.Price.Value)).ToArray();
+        var rules = new InteractionEngine(prices, warn);
+        PriceLines = prices.Where(p => p.Price != 0).Select(p =>
+            p.Price < 0 ? $"{p.Price}   {p.Action} · неверная цена" :
+            rules.Winner(p.Price) == p.Action ? $"{p.Price}   {p.Action}" :
+            $"{p.Price}   {p.Action} · конфликт: действует {rules.Winner(p.Price)}").ToArray();
+        return rules;
+    }
 
     private void PricesChanged(object? sender, EventArgs args)
     {

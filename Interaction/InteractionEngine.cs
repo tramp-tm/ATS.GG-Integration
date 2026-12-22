@@ -7,6 +7,7 @@ namespace AtS.GGintegration.Interaction;
 internal sealed class InteractionEngine
 {
     private readonly Dictionary<int, GameAction> _actions = new();
+    public GameAction? Winner(int price) => _actions.TryGetValue(price, out var action) ? action : null;
 
     public InteractionEngine(IEnumerable<(GameAction Action, int Price)> rules, Action<string> warn)
     {
@@ -26,6 +27,6 @@ internal sealed class InteractionEngine
     {
         var price = decimal.Truncate(donation.Amount);
         if (price is < 1 or > int.MaxValue) return null;
-        return _actions.TryGetValue((int)price, out var action) ? new GameCommand(action, donation) : null;
+        return Winner((int)price) is GameAction action ? new GameCommand(action, donation.UserName) : null;
     }
 }

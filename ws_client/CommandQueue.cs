@@ -13,20 +13,23 @@ internal sealed class CommandQueue(Action<string> warn)
     private bool _closed;
     private bool _overflow;
 
-    public void Enqueue(GameCommand command)
+    public int Count { get { lock (_pending) return _pending.Count; } }
+
+    public bool Enqueue(GameCommand command)
     {
         lock (_pending)
         {
-            if (_closed) return;
+            if (_closed) return false;
             if (_pending.Count < _capacity)
             {
                 _pending.Enqueue(command);
-                return;
+                return true;
             }
-            if (_overflow) return;
+            if (_overflow) return false;
             _overflow = true;
         }
         warn($"GoodGame command queue full ({_capacity}). Rejecting new commands until space is available.");
+        return false;
     }
 
     // Drain and Close run only on the main thread. A command can itself close the session.

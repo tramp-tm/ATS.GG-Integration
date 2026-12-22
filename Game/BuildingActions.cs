@@ -10,17 +10,23 @@ internal static class BuildingActions
     {
         var roads = GameMB.BuildingsService?.Roads;
         if (roads == null) return ActionResult.Unavailable;
-        bool attempted = false;
         // A removal callback can delete or replace another road in the registry.
-        foreach (var entry in roads.ToList())
+        var snapshot = roads.Where(entry => entry.Value != null).ToList();
+        if (snapshot.Count == 0) return ActionResult.NoTarget;
+        string? failure = null;
+        try
         {
-            if (entry.Value == null || !roads.TryGetValue(entry.Key, out var road) || road != entry.Value) continue;
-            attempted = true;
-            road.Remove(false);
+            foreach (var entry in snapshot)
+            {
+                if (entry.Value == null || !roads.TryGetValue(entry.Key, out var road) || road != entry.Value) continue;
+                road.Remove(false);
+            }
         }
-        if (!attempted) return ActionResult.NoTarget;
-        return roads.Count == 0 ? ActionResult.Applied()
-            : ActionResult.Failed("Road removal incomplete or deferred");
+        catch (System.Exception ex) { failure = ex.ToString(); }
+        if (roads.Count == 0 && failure == null) return ActionResult.RemovedRoads(snapshot.Count);
+        var removed = snapshot.Count(entry => !roads.TryGetValue(entry.Key, out var road) || !ReferenceEquals(road, entry.Value));
+        failure ??= "Road removal incomplete or deferred";
+        return removed == 0 ? ActionResult.Failed(failure) : ActionResult.Partial(failure, roadsRemoved: removed);
     }
 
     public static ActionResult RuinBuilding()
@@ -35,14 +41,23 @@ internal static class BuildingActions
         // Mirror BuildingDestructionController.Ruin, but never read a removed object.
         var building = candidates.RandomElement();
         var ruin = building.BuildingModel.ruin;
-        var name = building.BuildingModel.AggregationName;
+        var name = building.BuildingModel.displayName?.Text;
+        var icon = building.BuildingModel.icon;
         var field = building.Field;
         var rotation = building.BuildingState.rotation;
         var mirror = building.BuildingState.isMirrored;
         var creator = new BuildingCreator();
         building.Remove(false);
-        if (ruin == null || creator.CreateCompletedBuilding(ruin, field, rotation, mirror) == null)
-            return ActionResult.Failed("Building removed but ruin creation failed");
-        return ActionResult.Applied(name);
+        try
+        {
+            var created = ruin == null ? null : creator.CreateCompletedBuilding(ruin, field, rotation, mirror);
+            return created == null
+                ? ActionResult.Partial("Building removed but ruin creation failed", name, icon)
+                : ActionResult.Applied(name, icon, created);
+        }
+        catch (System.Exception ex)
+        {
+            return ActionResult.Partial($"Building removed but ruin creation failed: {ex}", name, icon);
+        }
     }
 }

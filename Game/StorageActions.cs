@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using AtS.GGintegration.Interaction;
+using Eremite.Buildings;
 using Eremite.Model;
 using Eremite.Services;
 
@@ -11,66 +12,145 @@ internal static class StorageActions
     private static bool IsUsable(GoodModel model) => model != null && model.isActive &&
         !string.IsNullOrEmpty(model.displayName?.key) && !string.IsNullOrEmpty(model.Name);
 
-    // HUD categories mix raw and manufactured goods. Use stable asset names, not localized labels.
-    private static GameAction? GiftPool(GoodModel model)
+    private static HashSet<GoodModel> TraderGoods(Settings settings)
     {
-        if (model.eatable) return GameAction.GiftFood;
-        return model.Name switch
+        var offered = new HashSet<GoodModel>();
+        foreach (var trader in settings.traders ?? [])
         {
-            "[Mat Raw] Algae" or "[Mat Raw] Clay" or "[Mat Raw] Leather" or "[Mat Raw] Plant Fibre" or
-            "[Mat Raw] Reeds" or "[Mat Raw] Resin" or "[Mat Raw] Scales" or "[Mat Raw] Stone" or
-            "[Mat Raw] Wood" or "[Metal] Copper Ore" or "[Food Raw] Grain" or "[Food Raw] Herbs" or
-            "[Crafting] Coal" or "[Crafting] Sea Marrow" or "[Crafting] Salt" => GameAction.GiftGoods,
-
-            "[Mat Processed] Bricks" or "[Mat Processed] Fabric" or "[Mat Processed] Planks" or
-            "[Mat Processed] Pipe" or "[Crafting] Dye" or "[Crafting] Flour" or "[Crafting] Oil" or
-            "[Metal] Copper Bar" or "[Metal] Crystalized Dew" or "[Vessel] Barrels" or "[Vessel] Pottery" or
-            "[Vessel] Waterskin" or "[Needs] Ale" or "[Needs] Boots" or "[Needs] Coats" or "[Needs] Incense" or
-            "[Needs] Scrolls" or "[Needs] Tea" or "[Needs] Training Gear" or "[Needs] Wine" or
-            "[Tools] Simple Tools" => GameAction.GiftGoodGoods,
-            _ => null
-        };
+            if (trader == null) continue;
+            foreach (var item in trader.guaranteedOfferedGoods ?? [])
+                if (item != null && item.amount > 0 && item.good != null) offered.Add(item.good);
+            foreach (var item in trader.offeredGoods ?? [])
+                if (item != null && item.amount > 0 && item.weight > 0 && item.good != null) offered.Add(item.good);
+        }
+        return offered;
     }
 
-    public static ActionResult GiftGold()
+    private static HashSet<GoodModel> RecipeGoods(Settings settings, GameAction action)
+    {
+        var goods = new HashSet<GoodModel>();
+        void Collect(WorkshopRecipeModel[] recipes)
+        {
+            foreach (var recipe in recipes ?? [])
+            {
+                if (recipe == null) continue;
+                if (action is GameAction.GiftGoodGoods or GameAction.StealGoods)
+                {
+                    var product = recipe.producedGood?.good;
+                    if (product != null) goods.Add(product);
+                }
+                if (action == GameAction.GiftGoodGoods) continue;
+                foreach (var group in recipe.requiredGoods ?? [])
+                foreach (var item in group?.goods ?? [])
+                    if (item != null && item.good != null) goods.Add(item.good);
+            }
+        }
+
+        foreach (var workshop in settings.workshops ?? [])
+            if (workshop != null) Collect(workshop.recipes);
+        foreach (var post in settings.blightPosts ?? [])
+            if (post != null) Collect(post.recipes);
+        return goods;
+    }
+
+    private static IEnumerable<GoodModel> EligibleGoods(Settings settings, GameAction action)
+    {
+        var pool = TraderGoods(settings);
+        pool.IntersectWith(RecipeGoods(settings, action));
+        foreach (var model in settings.Goods)
+        {
+            if (!IsUsable(model) || model == settings.tradeCurrency || model.eatable || model.canBeBurned ||
+                !pool.Remove(model)) continue;
+            yield return model;
+        }
+    }
+
+    private static IEnumerable<GoodModel> Candidates(Settings settings, GameAction action) => action switch
+    {
+        GameAction.GiftFuel or GameAction.StealFuel => settings.Goods.Where(model =>
+            IsUsable(model) && model != settings.tradeCurrency && model.canBeBurned),
+        GameAction.GiftFood or GameAction.StealFood or GameAction.StealAllFood => settings.Goods.Where(model =>
+            IsUsable(model) && model != settings.tradeCurrency && model.eatable),
+        GameAction.GiftGoods or GameAction.GiftGoodGoods or GameAction.StealGoods => EligibleGoods(settings, action),
+        _ => Enumerable.Empty<GoodModel>()
+    };
+
+    private static GoodModel? PickByPrice(Settings settings, GameAction action)
+    {
+        var candidates = new List<(GoodModel Model, double Weight)>();
+        double total = 0;
+        foreach (var model in Candidates(settings, action))
+        {
+            if (!(model.tradingSellValue > 0) || float.IsInfinity(model.tradingSellValue)) continue;
+            var weight = 1.0 / model.tradingSellValue;
+            candidates.Add((model, weight));
+            total += weight;
+        }
+        if (candidates.Count == 0) return null;
+
+        var roll = UnityEngine.Random.value * total;
+        foreach (var candidate in candidates)
+        {
+            roll -= candidate.Weight;
+            if (roll < 0) return candidate.Model;
+        }
+        // Unity includes 1 in Random.value.
+        return candidates[candidates.Count - 1].Model;
+    }
+
+    public static ActionResult GiftGold(int amount)
     {
         var storage = GameService.StorageService;
         var settings = Serviceable.Settings;
         if (storage == null || settings == null) return ActionResult.Unavailable;
-        return Gift(storage, settings.tradeCurrency, 1);
+        return Gift(storage, settings.tradeCurrency, amount);
     }
 
-    public static ActionResult GiftRandom(GameAction action)
+    public static ActionResult GiftRandom(GameAction action, int amount)
     {
         var storage = GameService.StorageService;
         var settings = Serviceable.Settings;
         if (storage == null || settings == null || settings.Goods == null) return ActionResult.Unavailable;
-        var candidates = settings.Goods.Where(model => IsUsable(model) && model != settings.tradeCurrency &&
-            model.showStorageAmount && model.isOnHUD && GiftPool(model) == action).ToList();
-        if (candidates.Count == 0) return ActionResult.NoTarget;
-        return Gift(storage, candidates.RandomElement(), 10);
+        if (action is GameAction.GiftGoods or GameAction.GiftGoodGoods)
+            return Gift(storage, PickByPrice(settings, action), amount);
+        if (action is not (GameAction.GiftFood or GameAction.GiftFuel)) return ActionResult.NoTarget;
+        var candidates = Candidates(settings, action).ToList();
+        return candidates.Count == 0 ? ActionResult.NoTarget : Gift(storage, candidates.RandomElement(), amount);
     }
 
-    private static ActionResult Gift(IStorageService storage, GoodModel model, int amount)
+    private static ActionResult Gift(IStorageService storage, GoodModel? model, int amount)
     {
-        if (model == null || string.IsNullOrEmpty(model.Name)) return ActionResult.NoTarget;
+        if (model == null || !model.isActive || string.IsNullOrEmpty(model.Name)) return ActionResult.NoTarget;
         var good = new Good(model.Name, amount);
         storage.Store(good, StorageOperationType.Other);
         return ActionResult.Transferred(good);
     }
 
-    public static ActionResult StealFood(bool all)
+    public static ActionResult StealRandom(GameAction action, int percent)
     {
         var storage = GameService.StorageService;
         var settings = Serviceable.Settings;
         if (storage == null || settings == null || settings.Goods == null) return ActionResult.Unavailable;
-        var food = settings.Goods.Where(model => IsUsable(model) && model.eatable &&
-            storage.GetAmount(model.Name) > 0).ToList();
-        if (food.Count == 0) return ActionResult.NoTarget;
-        if (!all) food = [food.RandomElement()];
+        var candidates = Candidates(settings, action)
+            .Where(model => storage.GetAmount(model.Name) > 0).ToList();
+        if (candidates.Count == 0) return ActionResult.NoTarget;
 
+        var model = candidates.RandomElement();
+        if (model == null) return ActionResult.NoTarget;
+        var stock = storage.GetAmount(model.Name);
+        if (stock <= 0) return ActionResult.NoTarget;
+        var stolen = new Good(model.Name, System.Math.Max(1, (int)((long)stock * percent / 100)));
+        storage.Remove(stolen, StorageOperationType.Other);
+        return ActionResult.Transferred(stolen);
+    }
+
+    public static ActionResult StealAllFood()
+    {
+        var storage = GameService.StorageService;
+        var settings = Serviceable.Settings;
+        if (storage == null || settings == null || settings.Goods == null) return ActionResult.Unavailable;
         var stolen = new List<Good>();
-        foreach (var model in food)
+        foreach (var model in Candidates(settings, GameAction.StealAllFood))
         {
             if (model == null) continue;
             var amount = storage.GetAmount(model.Name);

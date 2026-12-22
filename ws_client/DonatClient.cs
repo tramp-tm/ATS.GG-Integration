@@ -8,19 +8,51 @@ using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.ws_client;
 
-internal sealed class DonatClient(string channel, PluginConfig settings, Func<bool> canExecute)
+internal sealed class DonatClient(string channel, PluginConfig settings, Func<bool> canExecute, SessionLog log)
 {
-    private readonly Action<GameCommand> _execute = new DonatController().Execute;
-    private readonly CommandQueue _pending = new(Plugin.LogWarning);
-    private readonly CancellationTokenSource _lifetime = new();
-    private Task? _worker;
+    private readonly Action<GameCommand> _execute = new DonatController(log).Execute;
+    private readonly CommandQueue _pending = new(message => Warn(log, message));
+    private CancellationTokenSource? _lifetime;
+    private Task _worker = Task.CompletedTask;
     private bool _stopped;
+    public int Pending => _pending.Count;
+
+    private static void Warn(SessionLog journal, string message)
+    {
+        journal.Write(message, true);
+        Plugin.LogWarning(message);
+    }
 
     public void Start()
     {
-        if (_worker != null || _stopped) return;
-        var client = new GoodGameClient(channel, Accept, Plugin.LogWarning);
-        _worker = Task.Run(() => client.RunAsync(_lifetime.Token));
+        if (_lifetime != null || _stopped) return;
+        _lifetime = new CancellationTokenSource();
+        var token = _lifetime.Token;
+        var previous = _worker;
+        _worker = Task.Run(async () =>
+        {
+            await previous.ConfigureAwait(false);
+            if (token.IsCancellationRequested) return;
+            try
+            {
+                var client = new GoodGameClient(channel, Accept, message => Warn(log, message), changed: log.Connection);
+                await client.RunAsync(token).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (token.IsCancellationRequested) return;
+                log.Write($"Ошибка клиента: {ex.GetType().Name}", true);
+                Plugin.LogError(ex);
+            }
+        });
+    }
+
+    public void Reconnect()
+    {
+        if (_stopped) return;
+        log.Write("Переподключение вручную");
+        CancelWorker();
+        Start();
     }
 
     public void Drain() => _pending.Drain(canExecute, _execute);
@@ -30,15 +62,23 @@ internal sealed class DonatClient(string channel, PluginConfig settings, Func<bo
         if (_stopped) return;
         _stopped = true;
         _pending.Close();
-        _lifetime.Cancel();
-        _ = ReleaseAsync();
+        log.Close();
+        CancelWorker();
     }
 
-    private async Task ReleaseAsync()
+    private void CancelWorker()
     {
-        try { if (_worker != null) await _worker.ConfigureAwait(false); }
-        catch (Exception ex) { Plugin.LogError(ex); }
-        finally { _lifetime.Dispose(); }
+        var lifetime = _lifetime;
+        if (lifetime == null) return;
+        _lifetime = null;
+        lifetime.Cancel();
+        _ = ReleaseAsync(_worker, lifetime);
+    }
+
+    private static async Task ReleaseAsync(Task worker, CancellationTokenSource lifetime)
+    {
+        try { await worker.ConfigureAwait(false); }
+        finally { lifetime.Dispose(); }
     }
 
     // Read one published snapshot per frame from GoodGame, never live ConfigEntry values.
@@ -52,6 +92,9 @@ internal sealed class DonatClient(string channel, PluginConfig settings, Func<bo
                 m.ChannelId, m.UserId, m.UserName, m.MessageId, m.Timestamp, m.Text)),
             _ => null
         };
-        if (donation != null && snapshot.Rules.Match(donation) is GameCommand command) _pending.Enqueue(command);
+        if (donation == null) return;
+        if (snapshot.Rules.Match(donation) is GameCommand command)
+            log.Donation(donation, _pending.Enqueue(command) ? command.Action.ToString() : "очередь переполнена");
+        else log.Donation(donation, "нет действия");
     }
 }
