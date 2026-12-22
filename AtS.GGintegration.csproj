@@ -21,10 +21,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Websocket.Client" Version="[3.2.52]"/>
-        <PackageReference Include="System.Reactive" Version="4.0.0"/>
-    </ItemGroup>
-    <ItemGroup>
         <PackageReference Include="BepInEx.Analyzers" Version="1.0.8" PrivateAssets="all"/>
         <PackageReference Include="BepInEx.Core" Version="5.4.21" IncludeAssets="compile;build;buildtransitive" PrivateAssets="all"/>
         <PackageReference Include="BepInEx.PluginInfoProps" Version="1.1.0" PrivateAssets="all"/>
@@ -62,9 +58,6 @@
                Text="Set BepInExPath to a BepInEx profile with an existing plugins directory."/>
         <ItemGroup>
             <PluginFile Include="$(TargetPath);manifest.json"/>
-            <PluginFile Include="$(TargetDir)Websocket.Client.dll;$(TargetDir)System.Reactive.dll"/>
-            <!-- Runtime dependency of System.Reactive, not supplied by the game. -->
-            <PluginFile Include="$(TargetDir)System.Runtime.InteropServices.WindowsRuntime.dll"/>
         </ItemGroup>
         <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(BepInExPath)/plugins/$(AssemblyName)"/>
     </Target>

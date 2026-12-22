@@ -5,6 +5,6 @@
         <OutputType>Exe</OutputType>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Include="../../ws_client/GameBridge.cs" Link="GameBridge.cs" />
+        <Compile Include="../../Game/**/*.cs;../../Interaction/GameCommand.cs;../../Events/DonationReceived.cs" />
     </ItemGroup>
 </Project>

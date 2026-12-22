@@ -2,6 +2,7 @@ using System;
 using AtS.GGintegration.ws_client;
 using BepInEx;
 using Eremite.Controller;
+using Eremite.Services;
 using HarmonyLib;
 
 namespace AtS.GGintegration
@@ -12,15 +13,12 @@ namespace AtS.GGintegration
         internal static Plugin? Instance { get; private set; }
         private Harmony? _harmony;
 
-        public static void LogInfo(object obj) => Instance?.Logger.LogInfo(obj);
         public static void LogWarning(object obj) => Instance?.Logger.LogWarning(obj);
-        public static void LogDebug(object obj) => Instance?.Logger.LogDebug(obj);
         internal static void LogError(object obj) => Instance?.Logger.LogError(obj);
 
         private PluginConfig? _settings;
         private GameController? _settlement;
         private DonatClient? _client;
-        private string? _configuredChannel;
         private string? _currentChannel;
         private bool _active;
 
@@ -30,7 +28,7 @@ namespace AtS.GGintegration
             Instance = this;
             try
             {
-                _settings = new PluginConfig(Config);
+                _settings = new PluginConfig(Config, LogWarning);
                 _harmony = new Harmony(PluginInfo.PLUGIN_GUID);
                 _harmony.PatchAll(typeof(Plugin));
                 _active = true;
@@ -43,12 +41,20 @@ namespace AtS.GGintegration
             }
         }
 
-        private void OnDestroy()
+        private void OnApplicationQuit() => Deactivate();
+
+        private void Deactivate()
         {
-            if (!ReferenceEquals(Instance, this)) return;
             _active = false;
             _settlement = null;
             StopClient();
+        }
+
+        private void OnDestroy()
+        {
+            if (!ReferenceEquals(Instance, this)) return;
+            Deactivate();
+            _settings?.Dispose();
             _settings = null;
             try
             {
@@ -84,7 +90,6 @@ namespace AtS.GGintegration
         {
             var previous = _client;
             _client = null;
-            _configuredChannel = null;
             _currentChannel = null;
             try { previous?.Stop(); }
             catch (Exception ex) { Logger.LogError(ex); }
@@ -93,27 +98,31 @@ namespace AtS.GGintegration
         private void RefreshClient()
         {
             if (_settings == null) return;
-            var configured = _settlement != null && _settings.Enable.Value ? _settings.ChannelId.Value : null;
-            if (configured == _configuredChannel) return;
-            var channel = configured?.Trim();
-            if (string.IsNullOrEmpty(channel)) channel = null;
-            if (channel == _currentChannel)
-            {
-                _configuredChannel = configured;
-                return;
-            }
+            var channel = IsCurrentSettlement() ? _settings.Channel : null;
+            if (channel == _currentChannel) return;
             StopClient();
-            _configuredChannel = configured;
             if (channel == null) return;
             // Retry a failed initialization on a settings or settlement change, not every frame.
             _currentChannel = channel;
             try
             {
-                var next = new DonatClient(channel, new DonatController(_settings));
+                var next = new DonatClient(channel, _settings, CanExecute);
                 next.Start();
                 _client = next;
             }
             catch (Exception ex) { Logger.LogError(ex); }
+        }
+
+        private bool IsCurrentSettlement() =>
+            _settlement != null && ReferenceEquals(GameController.Instance, _settlement);
+
+        private bool CanExecute()
+        {
+            if (!_active || !IsCurrentSettlement() || _currentChannel == null ||
+                _settings?.Channel != _currentChannel) return false;
+
+            // Zero speed is a playable state. Only a time lock or missing service defers execution.
+            return _settlement!.GameServices?.TimeScaleService is TimeScaleService time && !time.IsLocked();
         }
 
         private void Update()

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Shared/AmountParser.cs"/>
+    <Compile Include="../../GoodGame/Protocol/**/*.cs"/>
+    <Reference Include="$(GameManagedPath)/Newtonsoft.Json.dll"/>
+  </ItemGroup>
+</Project>

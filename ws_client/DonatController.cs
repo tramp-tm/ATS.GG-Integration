@@ -1,58 +1,57 @@
 using System;
 using System.Collections.Generic;
-using BepInEx.Configuration;
+using AtS.GGintegration.Game;
+using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.ws_client;
 
 internal sealed class DonatController
 {
     private readonly GameBridge _bridge = new();
-    private readonly PluginConfig _settings;
-    private readonly (ConfigEntry<int> Price, Func<int, string?>? Apply)[] _actions;
-    private readonly Dictionary<ConfigEntry<int>, (Type Type, string Message)> _failures = new();
+    private readonly Dictionary<(GameAction Action, string Stage), (Type? Type, string Message)> _failures = new();
 
-    public DonatController(PluginConfig config)
+    public void Execute(GameCommand command)
     {
-        _settings = config;
-        _actions =
-        [
-            (config.BloodFlower, null), (config.BoostMood, null), (config.WeakMood, null),
-            (config.UpQueen, null), (config.DownQueen, null),
-            (config.GiftGold, _ => _bridge.GiftGold(1)),
-            (config.GiftGoods, _ => _bridge.GiftGoods(10)),
-            (config.GiftGoodGoods, _ => _bridge.GiftGoods(10, 2)),
-            (config.StealFood, _ => _bridge.StealFood(false)),
-            (config.StealAllFood, _ => _bridge.StealFood(true)),
-            (config.GiftFood, _ => _bridge.GiftFood(10)),
-            (config.DestroyRoads, _ => _bridge.DestroyRoads()),
-            (config.DestroyBuilding, amount => _bridge.DestroyBuilding(amount / 100)),
-            (config.TraderArrival, _ => _bridge.TraderArrival()),
-            (config.NewVillager, _ => _bridge.SpawnVillager()),
-            (config.ExpelVillager, _ => _bridge.LeaveVillager())
-        ];
-    }
-
-    public void Execute(int amount, string user, bool chat)
-    {
-        if (!_settings.Enable.Value || amount <= 0 || (chat && !_settings.Debug.Value)) return;
-        foreach (var (price, apply) in _actions)
+        var action = command.Action;
+        const string execution = "execution";
+        const string notification = "notification";
+        ActionResult result;
+        try
         {
-            if (price.Value != amount) continue;
-            try
-            {
-                var result = apply?.Invoke(amount);
-                if (result == null || result.Length == 0) return;
-                _bridge.Notify($"{user}: {result}", result);
-                _failures.Remove(price);
-            }
-            catch (Exception ex)
-            {
-                var failure = (ex.GetType(), ex.Message);
-                if (!_failures.TryGetValue(price, out var previous) || previous != failure)
-                    Plugin.LogError(ex);
-                _failures[price] = failure;
-            }
+            result = _bridge.Execute(action);
+        }
+        catch (Exception ex)
+        {
+            Report(action, execution, ex.Message, ex);
             return;
         }
+        if (result.Status == ActionStatus.NoTarget)
+            Report(action, execution, nameof(ActionStatus.NoTarget));
+        else if (result.Status == ActionStatus.Applied)
+            _failures.Remove((action, execution));
+        else
+        {
+            Report(action, execution, result.Failure ?? result.Status.ToString());
+            return;
+        }
+
+        try
+        {
+            if (GameNotifications.Publish(action, result, command.Donation.UserName))
+                _failures.Remove((action, notification));
+            else
+                Report(action, notification, "News service unavailable");
+        }
+        catch (Exception ex) { Report(action, notification, ex.Message, ex); }
+    }
+
+    private void Report(GameAction action, string stage, string message, Exception? error = null)
+    {
+        var key = (action, stage);
+        var failure = (error?.GetType(), message);
+        if (_failures.TryGetValue(key, out var previous) && previous == failure) return;
+        _failures[key] = failure;
+        if (error == null) Plugin.LogWarning($"{action} {stage}: {message}");
+        else Plugin.LogError($"{action} {stage}: {error}");
     }
 }

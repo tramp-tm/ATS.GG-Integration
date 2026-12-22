@@ -39,29 +39,11 @@
           "Microsoft.NETCore.Platforms": "1.1.0"
         }
       },
-      "System.Reactive": {
-        "type": "Direct",
-        "requested": "[4.0.0, )",
-        "resolved": "4.0.0",
-        "contentHash": "yaVAxT2Yl28p9+DupGwj2oPbIOYZUQimOQ+n7N7vML2oofIRj9BmcfD7DHc6FLrNah65EigOgG6U9VnwWEyz5g==",
-        "dependencies": {
-          "System.Runtime.InteropServices.WindowsRuntime": "4.3.0"
-        }
-      },
       "UnityEngine.Modules": {
         "type": "Direct",
         "requested": "[2021.3.45, )",
         "resolved": "2021.3.45",
         "contentHash": "WLllEOMvO63PoPqSGGN4aO+RArGo2jTFnMlLC3j+TYiUdbm9wThXaZDlVNeWYLQVulnGJAPMojmvRiCHBRq85g=="
-      },
-      "Websocket.Client": {
-        "type": "Direct",
-        "requested": "[3.2.52, 3.2.52]",
-        "resolved": "3.2.52",
-        "contentHash": "EwRJVHlPXeseGBfV4ggXS8bbmZY9HMxLtvkVBGwCXZMOOrBc+MqN1delRt2EeNNqU53gviZb9X9oyvbZ9vkLMw==",
-        "dependencies": {
-          "System.Reactive": "4.0.0"
-        }
       },
       "BepInEx.BaseLib": {
         "type": "Transitive",
@@ -374,14 +356,6 @@
           "System.Reflection.Primitives": "4.3.0",
           "System.Runtime": "4.3.0",
           "System.Runtime.Handles": "4.3.0"
-        }
-      },
-      "System.Runtime.InteropServices.WindowsRuntime": {
-        "type": "Transitive",
-        "resolved": "4.3.0",
-        "contentHash": "J4GUi3xZQLUBasNwZnjrffN8i5wpHrBtZoLG+OhRyGo/+YunMRWWtwoMDlUAIdmX0uRfpHIBDSV6zyr3yf00TA==",
-        "dependencies": {
-          "System.Runtime": "4.3.0"
         }
       },
       "System.Text.Encoding": {

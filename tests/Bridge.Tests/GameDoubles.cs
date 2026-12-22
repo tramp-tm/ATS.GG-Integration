@@ -18,16 +18,9 @@ namespace UnityEngine
     }
 }
 
-namespace BepInEx.Configuration { }
-namespace UnityEngine.UIElements.Collections { }
-namespace HarmonyLib
+static class ArrayShuffler
 {
-    static class Extensions
-    {
-        public static string Join(this List<string> list) => string.Join(", ", list);
-        public static List<T> Shuffle<T>(this List<T> list) => list;
-        public static T RandomElement<T>(this List<T> list) => list[0];
-    }
+    public static T RandomElement<T>(this List<T> list) => list[0];
 }
 
 namespace AtS.GGintegration
@@ -46,13 +39,13 @@ namespace Eremite.Model
     public class GoodModel : UnityEngine.Object
     {
         public string Name;
-        public bool eatable = true, isActive = true;
+        public bool eatable = true, isActive = true, isOnHUD = true, showStorageAmount = true;
         public int order;
         public LocaText displayName = new();
     }
     public record Good(string Name, int Amount)
     {
-        public string ToIconNameString(Settings settings) => Name + Amount;
+        public string ToIconNameString(Settings settings) => $"{Amount} <sprite> {Name}";
     }
     public class RaceModel : UnityEngine.Object { public string displayName = "fox"; }
 }
@@ -60,11 +53,18 @@ namespace Eremite.Model
 namespace Eremite.Characters.Villagers
 {
     public enum VillagerLossType { Exile }
-    public class VillagerState { public string name = "Kit"; }
+    public class VillagerState { public string name = "Kit"; public bool isAlive = true; }
     public class Villager : UnityEngine.Object
     {
         public VillagerState state = new();
         public RaceModel raceModel = new();
+        public Action Kill;
+        public void Die(VillagerLossType type, string reason, bool animate, float duration, object sound)
+        {
+            if (!state.isAlive || type != VillagerLossType.Exile) throw new Exception("invalid exile");
+            Kill?.Invoke();
+            state.isAlive = false;
+        }
     }
 }
 
@@ -111,7 +111,13 @@ namespace Eremite.Buildings
 namespace Eremite.Services
 {
     public enum StorageOperationType { Other }
-    public class StorageService
+    public interface IStorageService
+    {
+        int GetAmount(string name);
+        void Store(Good good, StorageOperationType type);
+        void Remove(Good good, StorageOperationType type);
+    }
+    public class StorageService : IStorageService
     {
         public Dictionary<string, int> Stock = new();
         public int GetAmount(string name) => Stock.GetValueOrDefault(name);
@@ -128,20 +134,22 @@ namespace Eremite.Services
     {
         public Dictionary<int, Road> Roads = new();
         public Dictionary<int, Building> Buildings = new();
-        public int VillagerCount = 1;
+        public Dictionary<int, Villager> Villagers = new();
         public RaceModel[] Races = [new()];
         public Villager Spawned = new();
         public int Spawns;
         public RaceModel GetRandom() => Races[0];
         public Villager SpawnNewVillager(RaceModel race) { Spawns++; return Spawned; }
         public string Block;
-        public Action Kill;
         public void BlockVillagerDeathEffect(string id) => Block = id;
         public void RemoveVillagerDeathEffectBlock(string id) { if (id == Block) Block = null; }
-        public void KillVillagers(int count, VillagerLossType type, string reason) => Kill?.Invoke();
         public int GetGoodAmount(string name) => 0;
-        public void ForceRandomTraderArrival() { }
-        public void PublishNews(string message, string description) { }
+        public bool Visiting;
+        public int Arrivals;
+        public bool IsMainTraderInTheVillage() => Visiting;
+        public void ForceRandomTraderArrival() => Arrivals++;
+        public string News, Tooltip;
+        public void PublishNews(string message, string description) { News = message; Tooltip = description; }
     }
 }
 
