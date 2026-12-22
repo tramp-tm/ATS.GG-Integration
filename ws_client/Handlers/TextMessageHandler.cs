@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using AtS.GGintegration.ws_client.Models.@in;
+using AtS.GGintegration.ws_client.Models.income;
 using Newtonsoft.Json.Linq;
 
 namespace AtS.GGintegration.ws_client.Handlers;
@@ -16,7 +16,9 @@ public void Handle(JObject data)
 
     Plugin.LogInfo($"Чат: {msgData.UserName}: {text}");
 
-    DonatController.Message(text,msgData.UserName);
+    if (msgData.Text.StartsWith("!")){
+        DonatController.Message(text, msgData.UserName);
+    }
 }
 
 }

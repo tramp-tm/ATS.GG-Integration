@@ -4,7 +4,7 @@ using System.Reactive.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AtS.GGintegration.ws_client.Models.@out;
+using AtS.GGintegration.ws_client.Models.outcome;
 using Newtonsoft.Json;
 using Websocket.Client;
 
@@ -47,13 +47,12 @@ public class WebSocketService
 
         try
         {
-                Plugin.LogInfo($"[WebsocketClient Start] ");
-
-        await _client.Start();
+            Plugin.LogInfo("[WebsocketClient Start]");
+            await _client.Start();
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            Console.WriteLine(e);
+            Plugin.LogInfo($"Error starting WebSocket: {ex}");
             throw;
         }
 
@@ -69,22 +68,36 @@ public class WebSocketService
             _cts?.Cancel();
             _client?.Stop(status, description);
             _client?.Dispose();
-            await _heartbeatTask;
+            if (_heartbeatTask != null)
+            {
+                await _heartbeatTask.ConfigureAwait(false);
+            }
         }
-        catch
+        catch (Exception ex)
         {
+            Plugin.LogInfo($"Error stopping WebSocket: {ex}");
         }
     }
 
     public void Send(object message)
     {
-        if (_client == null || !_client.IsRunning) return;
-
-        var json = JsonConvert.SerializeObject(message);
-        _client.Send(json);
-        if (DebugLogging)
+        if (_client == null || !_client.IsRunning) 
         {
-        Plugin.LogInfo($"[DEBUG OUT] {json}");
+            return;
+        }
+
+        try
+        {
+            var json = JsonConvert.SerializeObject(message);
+            _client.Send(json);
+            if (DebugLogging)
+            {
+                Plugin.LogInfo($"[DEBUG OUT] {json}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.LogInfo($"Error sending message: {ex}");
         }
     }
 
@@ -118,17 +131,22 @@ public class WebSocketService
     {
         try
         {
-            while ( _client.IsRunning  &&!token.IsCancellationRequested)
+            while (!_client.IsRunning || !token.IsCancellationRequested)
             {
-                SendPing();
-                await Task.Delay(20000, token);
+                if (_client.IsRunning && !token.IsCancellationRequested)
+                {
+                    SendPing();
+                    await Task.Delay(20000, token);
+                }
+                else
+                {
+                    await Task.Delay(1000, token); // Кратковременная задержка для предотвращения перегрузки CPU
+                }
             }
-                token.ThrowIfCancellationRequested();
-            
         }
         catch (OperationCanceledException ex)
         {
-            Plugin.LogInfo($"Operation Canceled : {ex}");
+            Plugin.LogInfo($"Heartbeat operation canceled: {ex}");
         }
         catch (Exception ex)
         {

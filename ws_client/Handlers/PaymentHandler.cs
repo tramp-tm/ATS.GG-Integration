@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using AtS.GGintegration.ws_client.Models.@in;
+using AtS.GGintegration.ws_client.Models.income;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 

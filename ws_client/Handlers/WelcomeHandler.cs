@@ -1,10 +1,10 @@
 using System;
-using AtS.GGintegration.ws_client.Models.@in;
+using AtS.GGintegration.ws_client.Models.income;
 using Newtonsoft.Json.Linq;
 
 namespace AtS.GGintegration.ws_client.Handlers;
 
-public class WelcomeHandler(Func<bool?> callback) : IMessageHandler
+public class WelcomeHandler(Func<bool> callback) : IMessageHandler
 {
     public string MessageType => "welcome"; // соответствует полю "type" в JSON
 

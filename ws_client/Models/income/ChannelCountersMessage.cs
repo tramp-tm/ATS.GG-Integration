@@ -1,6 +1,4 @@
-using AtS.GGintegration.ws_client.Handlers;
-
-namespace AtS.GGintegration.ws_client.Models.@in;
+namespace AtS.GGintegration.ws_client.Models.income;
 
 public class ChannelCountersMessage
 {

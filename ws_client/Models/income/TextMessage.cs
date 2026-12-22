@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace AtS.GGintegration.ws_client.Models.@in
+namespace AtS.GGintegration.ws_client.Models.income
 {
     public class TextMessage : BaseMessage
     {
