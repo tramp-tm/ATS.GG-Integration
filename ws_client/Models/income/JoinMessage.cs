@@ -1,11 +1,10 @@
-using AtS.GGintegration.ws_client.Models.income;
 using Newtonsoft.Json;
 
 namespace AtS.GGintegration.ws_client.Models.income;
 
-public class JoinMessage: BaseMessage
+public class JoinMessage : BaseMessage
 {
-    public JoinData Data { get; set; }
+    public JoinData? Data { get; set; }
 }
 
 public class JoinData
@@ -14,8 +13,8 @@ public class JoinData
     public string ChannelId { get; set; } = "";
 
     [JsonProperty("channel_name")]
-    public string ChannelName { get; set; }
+    public string? ChannelName { get; set; }
 
     [JsonProperty("channel_key")]
-    public string channelKey { get; set; }
+    public string? ChannelKey { get; set; }
 }

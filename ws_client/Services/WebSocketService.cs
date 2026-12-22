@@ -1,156 +1,98 @@
 using System;
 using System.Net.WebSockets;
-using System.Reactive.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AtS.GGintegration.ws_client.Handlers;
 using AtS.GGintegration.ws_client.Models.outcome;
 using Newtonsoft.Json;
 using Websocket.Client;
 
 namespace AtS.GGintegration.ws_client.Services;
 
-public class WebSocketService
+internal static class WebSocketService
 {
-    private readonly Uri _uri;
-    private WebsocketClient _client;
-    private CancellationTokenSource _cts;
+    private static readonly Uri Endpoint = new("wss://chat-1.goodgame.ru/chat2/");
 
-    public bool DebugLogging { get; set; } = true;
-
-    public event Action<string> RawMessageReceived;
-    private Task _heartbeatTask;
-    public WebSocketService(string url)
+    // A connection attempt owns its own handshake, subscriptions and heartbeat.
+    public static async Task RunAsync(string channel, Action<int, string, bool> enqueue,
+        Action connected, CancellationToken token)
     {
-        _uri = new Uri(url);
-    }
-
-    public async Task StartAsync(CancellationToken token = default)
-    {
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(token);
-
-        _client = new WebsocketClient(_uri)
+        token.ThrowIfCancellationRequested();
+        using var client = new WebsocketClient(Endpoint);
+        client.IsReconnectionEnabled = false;
+        using var connection = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var closed = connection.Token;
+        var welcome = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatcher = new MessageDispatcher();
+        dispatcher.Register(new WelcomeHandler(() => welcome.TrySetResult(true)));
+        dispatcher.Register(new PongHandler());
+        var joined = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool requested = false;
+        dispatcher.Register(new JoinHandler(channel, () =>
         {
-            // ReconnectTimeoutMs = 10*1000,
-            ErrorReconnectTimeoutMs = 3*1000
-        };
-
-        _client.DisconnectionHappened.Subscribe(info => { Plugin.LogInfo($"[WS DISCONNECT] {info.ToString()}"); });
-
-        _client.MessageReceived.Subscribe(msg =>
+            if (Volatile.Read(ref requested)) joined.TrySetResult(true);
+        }));
+        void Accept(int amount, string user, bool chat)
         {
-            if (!string.IsNullOrEmpty(msg.Text) && DebugLogging)
-                Plugin.LogInfo($"[DEBUG IN] {msg.Text}");
-
-            RawMessageReceived?.Invoke(msg.Text); // <- передаём строку
-        });
-
+            if (joined.Task.IsCompleted && !closed.IsCancellationRequested) enqueue(amount, user, chat);
+        }
+        dispatcher.Register(new PaymentHandler(channel, Accept));
+        dispatcher.Register(new TextMessageHandler(channel, Accept));
         try
         {
-            Plugin.LogInfo("[WebsocketClient Start]");
-            await _client.Start();
-        }
-        catch (Exception ex)
-        {
-            Plugin.LogInfo($"Error starting WebSocket: {ex}");
-            throw;
-        }
-
-        // Запуск heartbeat
-        _heartbeatTask = HeartbeatLoop(_cts.Token);
-        
-    }
-
-    public async Task StopAsync(WebSocketCloseStatus status = WebSocketCloseStatus.NormalClosure,string description =  "shutdown")
-    {
-        try
-        {
-            _cts?.Cancel();
-            _client?.Stop(status, description);
-            _client?.Dispose();
-            if (_heartbeatTask != null)
+            using var disconnect = client.DisconnectionHappened.Subscribe(_ => connection.Cancel(),
+                _ => connection.Cancel());
+            using var messages = client.MessageReceived.Subscribe(msg => dispatcher.Dispatch(msg?.Text),
+                _ => connection.Cancel());
+            await WithTimeout(client.Start(), closed).ConfigureAwait(false);
+            if (!client.IsRunning) throw new InvalidOperationException("GoodGame socket did not start");
+            await WithTimeout(welcome.Task, closed).ConfigureAwait(false);
+            closed.ThrowIfCancellationRequested();
+            Volatile.Write(ref requested, true);
+            await WithTimeout(client.Send(JsonConvert.SerializeObject(new JoinMessage(channel))), closed)
+                .ConfigureAwait(false);
+            await WithTimeout(joined.Task, closed).ConfigureAwait(false);
+            connected();
+            var ping = JsonConvert.SerializeObject(new PingMessage());
+            while (client.IsRunning)
             {
-                await _heartbeatTask.ConfigureAwait(false);
+                closed.ThrowIfCancellationRequested();
+                await WithTimeout(client.Send(ping), closed).ConfigureAwait(false);
+                await Task.Delay(20000, closed).ConfigureAwait(false);
             }
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (closed.IsCancellationRequested && !token.IsCancellationRequested)
         {
-            Plugin.LogInfo($"Error stopping WebSocket: {ex}");
+            Plugin.LogWarning("GoodGame disconnected");
         }
-    }
-
-    public void Send(object message)
-    {
-        if (_client == null || !_client.IsRunning) 
+        finally
         {
-            return;
-        }
-
-        try
-        {
-            var json = JsonConvert.SerializeObject(message);
-            _client.Send(json);
-            if (DebugLogging)
+            connection.Cancel();
+            if (client.IsRunning)
             {
-                Plugin.LogInfo($"[DEBUG OUT] {json}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Plugin.LogInfo($"Error sending message: {ex}");
-        }
-    }
-
-    private void SendPing()
-    {
-        var pingMsg = new PingMessage();
-
-        Send(pingMsg);
-    }
-
-    public void SendJoin(string channelId, bool hidden = false, bool reload = false)
-    {
-        var msg = new JoinMessage(
-            channelId,
-            hidden,
-            reload
-        );
-        Send(msg);
-    }
-
-    public void SendAuth(int userId, string token)
-    {
-        var joinMsg = new AuthMessage(
-            userId
-        );
-
-        Send(joinMsg);
-    }
-
-    private async Task HeartbeatLoop(CancellationToken token)
-    {
-        try
-        {
-            while (!_client.IsRunning || !token.IsCancellationRequested)
-            {
-                if (_client.IsRunning && !token.IsCancellationRequested)
+                try
                 {
-                    SendPing();
-                    await Task.Delay(20000, token);
+                    var stop = client.Stop(WebSocketCloseStatus.NormalClosure, "shutdown");
+                    await WithTimeout(stop, CancellationToken.None).ConfigureAwait(false);
+                    if (!await stop.ConfigureAwait(false)) Plugin.LogWarning("GoodGame close was not acknowledged");
                 }
-                else
-                {
-                    await Task.Delay(1000, token); // Кратковременная задержка для предотвращения перегрузки CPU
-                }
+                catch (Exception ex) { Plugin.LogWarning(ex); }
             }
         }
-        catch (OperationCanceledException ex)
+    }
+
+    // Websocket.Client 3.x has no cancellation token for Start, Send or Stop.
+    private static async Task WithTimeout(Task operation, CancellationToken token)
+    {
+        using var timer = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var delay = Task.Delay(10000, timer.Token);
+        if (await Task.WhenAny(operation, delay).ConfigureAwait(false) != operation)
         {
-            Plugin.LogInfo($"Heartbeat operation canceled: {ex}");
+            _ = operation.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            token.ThrowIfCancellationRequested();
+            throw new TimeoutException("GoodGame operation timed out");
         }
-        catch (Exception ex)
-        {
-            Plugin.LogInfo($"Heartbeat error: {ex}");
-        }
+        timer.Cancel();
+        await operation.ConfigureAwait(false);
     }
 }

@@ -7,8 +7,7 @@ public class ChannelCountersMessage
 
 public class CounterData
 {
-    public string Channel_Id { get; set; }
+    public string? Channel_Id { get; set; }
     public int Clients_In_Channel { get; set; }
     public int Users_In_Channel { get; set; }
 }
-

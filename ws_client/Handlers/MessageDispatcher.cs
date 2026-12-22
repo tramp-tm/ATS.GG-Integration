@@ -1,6 +1,6 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using System;
 using Newtonsoft.Json.Linq;
 
 namespace AtS.GGintegration.ws_client.Handlers;
@@ -8,6 +8,8 @@ namespace AtS.GGintegration.ws_client.Handlers;
 public class MessageDispatcher
 {
     private readonly Dictionary<string, List<IMessageHandler>> _handlers = new();
+    private bool _invalidJson;
+    private readonly HashSet<IMessageHandler> _invalidPayloads = new();
 
     public void Register(IMessageHandler handler)
     {
@@ -17,23 +19,34 @@ public class MessageDispatcher
         _handlers[handler.MessageType].Add(handler);
     }
 
-    public void Dispatch(string json)
+    public void Dispatch(string? json)
     {
-        var msg = JObject.Parse(json);
-        string type = msg["type"]?.ToString();
-        var data = msg["data"] as JObject;
-
-        if (_handlers.TryGetValue(type, out var handlers))
+        if (json == null || string.IsNullOrWhiteSpace(json)) return;
+        JObject msg;
+        try { msg = JObject.Parse(json); }
+        catch (JsonException)
         {
-            foreach (var h in handlers)
-            {
-                try { h.Handle(data); }
-                catch (Exception ex) { Plugin.LogInfo($"Error in handler {h.GetType().Name}: {ex}"); }
-            }
+            if (!_invalidJson) Plugin.LogWarning("Invalid GoodGame JSON");
+            _invalidJson = true;
+            return;
         }
-        else
+        _invalidJson = false;
+        if (msg["type"] is not JValue { Value: string type } || !_handlers.TryGetValue(type, out var handlers)) return;
+        var data = msg["data"] as JObject;
+        if (data == null && type != "pong") return;
+
+        foreach (var h in handlers)
         {
-            Plugin.LogDebug($"No handler registered for type '{type}'");
+            try
+            {
+                h.Handle(data ?? new JObject());
+                _invalidPayloads.Remove(h);
+            }
+            catch (JsonException)
+            {
+                if (_invalidPayloads.Add(h)) Plugin.LogWarning($"Invalid data for {h.MessageType}");
+            }
+            catch (Exception ex) { Plugin.LogError(ex); }
         }
     }
 }

@@ -9,6 +9,6 @@ public class PongHandler : IMessageHandler
 
     public void Handle(JObject data)
     {
-        Plugin.LogInfo("[HEARTBEAT] PONG получен");
+        Plugin.LogDebug("GoodGame pong");
     }
 }

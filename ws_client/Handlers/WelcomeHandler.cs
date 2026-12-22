@@ -11,7 +11,8 @@ public class WelcomeHandler(Func<bool> callback) : IMessageHandler
     public void Handle(JObject data)
     {
         var msgData = data.ToObject<WelcomeData>();
-        Plugin.LogInfo($"Received welcome message, protocolVersion={msgData.ProtocolVersion}");
+        if (msgData == null) return;
+        Plugin.LogDebug($"GoodGame welcome, protocolVersion={msgData.ProtocolVersion}");
         callback?.Invoke();
     }
 }

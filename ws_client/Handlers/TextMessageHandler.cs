@@ -1,24 +1,19 @@
 using System;
-using System.Collections.Generic;
 using AtS.GGintegration.ws_client.Models.income;
 using Newtonsoft.Json.Linq;
 
 namespace AtS.GGintegration.ws_client.Handlers;
 
-public class TextMessageHandler() : IMessageHandler
+internal sealed class TextMessageHandler(string channel, Action<int, string, bool> enqueue) : IMessageHandler
 {
     public string MessageType => "message";
 
-public void Handle(JObject data)
-{
-    var msgData = data.ToObject<MessageData>();
-    string text = msgData.Text?.Trim() ?? "";
-
-    Plugin.LogInfo($"Чат: {msgData.UserName}: {text}");
-
-    if (msgData.Text.StartsWith("!")){
-        DonatController.Message(text, msgData.UserName);
+    public void Handle(JObject data)
+    {
+        var message = data.ToObject<MessageData>();
+        if (message == null || message.ChannelID != channel || message.Text == null || !message.Text.StartsWith("!")) return;
+        var parts = message.Text.Split(new[] { " " }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2 && int.TryParse(parts[1], out int amount) && amount > 0)
+            enqueue(amount, message.UserName ?? string.Empty, true);
     }
-}
-
 }

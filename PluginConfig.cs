@@ -1,83 +1,27 @@
-using System.Collections.Generic;
-using AtS.GGintegration.ws_client;
 using BepInEx.Configuration;
-using UnityEngine;
-
 
 namespace AtS.GGintegration;
 
-internal static class PluginConfig
+internal sealed class PluginConfig(ConfigFile config)
 {
-    public static ConfigEntry<string> _channelId =BindConfigParam("ChannelId", "37982","Channel ID");
-    public  static readonly ConfigEntry<bool> _enable = BindConfigParam("Enable", true, "Enable donation interactive");
-    public  static readonly ConfigEntry<bool> Debug = BindConfigParam("DEBUG", false, "DEBUG MODE");
-    
-    public static string ChannelId 
-    {
-        get => _channelId.Value;
-        set
-        {
-            _channelId.Value = value;
-            Plugin.Instance.Config.Save();
-        }
-    }
-    
-    public static bool Enable 
-    {
-        get => _enable.Value;
-        set
-        {
-            _enable.Value = value;
-            if (value)
-            {
-                Plugin.DonatClient.Start();
-            }
-            else
-            {
-                Plugin.DonatClient.Stop();
-            }
-
-            Plugin.Instance.Config.Save();
-        }
-    }
-
-    
-    public  static ConfigEntry<int> _bloodFlowerAction = BindConfigParam("BloodFlower", 0, "Spawn blood flower");
-    public  static ConfigEntry<int> _giftGold = BindConfigParam("GiftGold", 0, "Get 1 Amber");
-    public  static ConfigEntry<int> _giftGoods1 = BindConfigParam("GiftGoods", 0, "Get 10 random goods");
-    public  static ConfigEntry<int> _giftGoods2 = BindConfigParam("GiftGoodGoods", 0, "Get 10 random goods");
-    public  static ConfigEntry<int> _stealFood = BindConfigParam("StealFood", 0, "Steal 1 stack of food");
-    public  static ConfigEntry<int> _stealAllFood = BindConfigParam("StealAllFood", 0, "Steal All food");
-    public  static ConfigEntry<int> _giftFood = BindConfigParam("GiftFood", 0, "Gift 10 food");
-    public  static ConfigEntry<int> _upResolveImpact1 = BindConfigParam("BoostMood1",0,"Increase the mood of Villager +1");
-    public  static ConfigEntry<int> _downResolveImpact1 = BindConfigParam("WeakMood1",0,"Decrease the mood of Villager -1");
-    public  static ConfigEntry<int> _destroyRoads = BindConfigParam("DestroyRoads", 0, "Destroy all roads");
-    public  static ConfigEntry<int> _destroyBuilding = BindConfigParam("DestroyBuilding", 0, "Destroy random building");
-    public  static ConfigEntry<int> _traderArrival = BindConfigParam("TraderArrival", 0, "Force trader arrival");
-    public  static ConfigEntry<int> _upQueenImpatience = BindConfigParam("UpQueen", 0, "+1 The Queen's Impatience");
-    public static ConfigEntry<int> _downQueenImpatience = BindConfigParam("DownQueen", 0, "-1 The Queen's Impatience");
-    public static ConfigEntry<int> _newVillager = BindConfigParam("NewVillager", 0, "1 Newcomers");
-    public static ConfigEntry<int> _expelVillager = BindConfigParam("ExpelVillager", 0, "Expel a random settler");
-
-    public static void PrintConfig()
-    {
-        Plugin.LogInfo($""" """);
-    }
-
-    private static ConfigEntry<T> BindConfigParam<T>(string configKey, T defaultValue, string description, string section = PluginInfo.PLUGIN_NAME)
-    {
-        Plugin.LogInfo($"BindConfigParam {configKey}");
-        var bind = Plugin.Instance.Config.Bind<T>(
-            section,
-            configKey,
-            defaultValue,
-            description
-        );
-        return bind;
-    }
-
-    public static void Reload()
-    {
-        Plugin.Instance.Config.Reload();
-    }
+    private static string Section => PluginInfo.PLUGIN_NAME;
+    public readonly ConfigEntry<string> ChannelId = config.Bind(Section, "ChannelId", "37982", "Channel ID");
+    public readonly ConfigEntry<bool> Enable = config.Bind(Section, "Enable", true, "Enable donation interactive");
+    public readonly ConfigEntry<bool> Debug = config.Bind(Section, "DEBUG", false, "DEBUG MODE");
+    public readonly ConfigEntry<int> BloodFlower = config.Bind(Section, "BloodFlower", 0, "Spawn blood flower");
+    public readonly ConfigEntry<int> GiftGold = config.Bind(Section, "GiftGold", 0, "Get 1 Amber");
+    public readonly ConfigEntry<int> GiftGoods = config.Bind(Section, "GiftGoods", 0, "Get 10 random goods");
+    public readonly ConfigEntry<int> GiftGoodGoods = config.Bind(Section, "GiftGoodGoods", 0, "Get 10 random goods");
+    public readonly ConfigEntry<int> StealFood = config.Bind(Section, "StealFood", 0, "Steal 1 stack of food");
+    public readonly ConfigEntry<int> StealAllFood = config.Bind(Section, "StealAllFood", 0, "Steal All food");
+    public readonly ConfigEntry<int> GiftFood = config.Bind(Section, "GiftFood", 0, "Gift 10 food");
+    public readonly ConfigEntry<int> BoostMood = config.Bind(Section, "BoostMood1", 0, "Increase the mood of Villager +1");
+    public readonly ConfigEntry<int> WeakMood = config.Bind(Section, "WeakMood1", 0, "Decrease the mood of Villager -1");
+    public readonly ConfigEntry<int> DestroyRoads = config.Bind(Section, "DestroyRoads", 0, "Destroy all roads");
+    public readonly ConfigEntry<int> DestroyBuilding = config.Bind(Section, "DestroyBuilding", 0, "Destroy random building");
+    public readonly ConfigEntry<int> TraderArrival = config.Bind(Section, "TraderArrival", 0, "Force trader arrival");
+    public readonly ConfigEntry<int> UpQueen = config.Bind(Section, "UpQueen", 0, "+1 The Queen's Impatience");
+    public readonly ConfigEntry<int> DownQueen = config.Bind(Section, "DownQueen", 0, "-1 The Queen's Impatience");
+    public readonly ConfigEntry<int> NewVillager = config.Bind(Section, "NewVillager", 0, "1 Newcomers");
+    public readonly ConfigEntry<int> ExpelVillager = config.Bind(Section, "ExpelVillager", 0, "Expel a random settler");
 }

@@ -1,108 +1,58 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text.RegularExpressions;
 using BepInEx.Configuration;
-using Eremite;
-using Eremite.Buildings;
-using Eremite.Characters.Villagers;
-using Eremite.Model;
-using Eremite.Services;
-using HarmonyLib;
-using UnityEngine.UIElements.Collections;
-
 
 namespace AtS.GGintegration.ws_client;
 
-public static class DonatController
+internal sealed class DonatController
 {
-    private static GameBridge _gameBridge = new GameBridge();
+    private readonly GameBridge _bridge = new();
+    private readonly PluginConfig _settings;
+    private readonly (ConfigEntry<int> Price, Func<int, string?>? Apply)[] _actions;
+    private readonly Dictionary<ConfigEntry<int>, (Type Type, string Message)> _failures = new();
 
-    private static readonly Dictionary<ConfigEntry<int>, Func<int, string>> DonatActions =
-        new Dictionary<ConfigEntry<int>, Func<int, string>>();
-
-    static DonatController()
+    public DonatController(PluginConfig config)
     {
-        DonatActions.Add(PluginConfig._bloodFlowerAction, null);
-        DonatActions.Add(PluginConfig._upResolveImpact1, null);
-        DonatActions.Add(PluginConfig._downResolveImpact1, null);
-        DonatActions.Add(PluginConfig._upQueenImpatience, null);
-        DonatActions.Add(PluginConfig._downQueenImpatience, null);
-        DonatActions.Add(PluginConfig._giftGold, amount => _gameBridge.GiftGold(1));
-        DonatActions.Add(PluginConfig._giftGoods1, amount => _gameBridge.GiftGoods(10));
-        DonatActions.Add(PluginConfig._giftGoods2, amount => _gameBridge.GiftGoods( 10, 2));
-        DonatActions.Add(PluginConfig._stealFood, amount => _gameBridge.StealFood(false));
-        DonatActions.Add(PluginConfig._stealAllFood, amount => _gameBridge.StealFood(true));
-        DonatActions.Add(PluginConfig._giftFood, amount => _gameBridge.GiftFood(10));
-        DonatActions.Add(PluginConfig._destroyRoads, amount => _gameBridge.DestroyRoads());
-        DonatActions.Add(PluginConfig._destroyBuilding, amount => _gameBridge.DestroyBuilding(amount/100));
-        DonatActions.Add(PluginConfig._traderArrival, amount => _gameBridge.TraderArrival());
-        DonatActions.Add(PluginConfig._newVillager, amount => _gameBridge.SpawnVillager());
-        DonatActions.Add(PluginConfig._expelVillager, amount => _gameBridge.LeaveVillager());
+        _settings = config;
+        _actions =
+        [
+            (config.BloodFlower, null), (config.BoostMood, null), (config.WeakMood, null),
+            (config.UpQueen, null), (config.DownQueen, null),
+            (config.GiftGold, _ => _bridge.GiftGold(1)),
+            (config.GiftGoods, _ => _bridge.GiftGoods(10)),
+            (config.GiftGoodGoods, _ => _bridge.GiftGoods(10, 2)),
+            (config.StealFood, _ => _bridge.StealFood(false)),
+            (config.StealAllFood, _ => _bridge.StealFood(true)),
+            (config.GiftFood, _ => _bridge.GiftFood(10)),
+            (config.DestroyRoads, _ => _bridge.DestroyRoads()),
+            (config.DestroyBuilding, amount => _bridge.DestroyBuilding(amount / 100)),
+            (config.TraderArrival, _ => _bridge.TraderArrival()),
+            (config.NewVillager, _ => _bridge.SpawnVillager()),
+            (config.ExpelVillager, _ => _bridge.LeaveVillager())
+        ];
     }
 
-    public static void PrintSett()
+    public void Execute(int amount, string user, bool chat)
     {
-        PluginConfig.PrintConfig();
-    }
-
-    private static void GetCommandActions(string text, string username)
-    {
-        Plugin.LogInfo("GetCommandActions 1...");
-        if (!text.StartsWith("!")) return;
-        try
+        if (!_settings.Enable.Value || amount <= 0 || (chat && !_settings.Debug.Value)) return;
+        foreach (var (price, apply) in _actions)
         {
-            var tarr = text.Split(' ');
-            var cmd = tarr[0];
-            var amount = int.Parse(tarr[1]);
-            Donat(amount, cmd, username);
-        }
-        catch (Exception e)
-        {
-            Plugin.LogWarning(e);
-        }
-    }
-    
-
-    public static void Donat(int amount, string message, string user)
-    {
-        try
-        {
-            Plugin.LogInfo("GetDonatActions 1...");
-
-            if (PluginConfig._enable.Value)
+            if (price.Value != amount) continue;
+            try
             {
-                Plugin.LogInfo($"Donat {amount} from {user} / текст: {message}");
-                var func = DonatActions
-                    .Where(e => e.Key.Value > 0)
-                    .Where(e => amount == e.Key.Value)
-                    .Select(e => e.Value)
-                    .FirstOrDefault();
-
-                if (func == null) return;
-                Plugin.LogInfo($"Вызов функции: {func.Method.Name}");
-
-                 // ВАЖНО: выполняем команду в Unity main thread
-                Plugin.RunOnMainThread(() =>
-                {
-                    string funcResul = func(amount);
-                     Plugin.LogInfo($"результат команды: {funcResul}");
-                     _gameBridge.Notify($"{user}: {funcResul}",func.Method.Name);
-                });
-        }
-        }
-        catch (Exception e)
-        {
-            Plugin.LogWarning(e);
-        }
-    }
-
-    public static void Message(string text, string username)
-    {
-        Action cmd = null;
-        if (PluginConfig.Debug.Value)
-        {
-            GetCommandActions(text, username);
+                var result = apply?.Invoke(amount);
+                if (result == null || result.Length == 0) return;
+                _bridge.Notify($"{user}: {result}", result);
+                _failures.Remove(price);
+            }
+            catch (Exception ex)
+            {
+                var failure = (ex.GetType(), ex.Message);
+                if (!_failures.TryGetValue(price, out var previous) || previous != failure)
+                    Plugin.LogError(ex);
+                _failures[price] = failure;
+            }
+            return;
         }
     }
 }
