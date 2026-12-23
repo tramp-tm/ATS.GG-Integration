@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../UI/*.cs"/>
+    <Compile Include="../../Plugin*.cs;../../ws_client/**/*.cs;../../Game/ActionResult.cs"/>
+    <Compile Include="../../Game/GameNotifications.cs;../../Game/DonationCatalog.cs"/>
+    <Compile Include="../../Events/**/*.cs;../../Interaction/**/*.cs;../../Shared/**/*.cs"/>
+    <Compile Include="../../GoodGame/**/*.cs" Exclude="../../GoodGame/ChatSocket.cs"/>
+    <PackageReference Include="HarmonyX" Version="2.7.0"/>
+    <Reference Include="$(GameManagedPath)/Newtonsoft.Json.dll"/>
+  </ItemGroup>
+</Project>

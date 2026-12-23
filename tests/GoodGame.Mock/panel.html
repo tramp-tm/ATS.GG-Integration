@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoodGame Mock · ATS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#192f30;font:16px/1.45 "Segoe UI",Arial,sans-serif}
+main{max-width:980px;margin:auto;padding:24px}header,.row,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:2px solid #234443;padding-bottom:16px}h1,h2{margin:0;font-size:23px}h2{font-size:19px;margin-bottom:12px}p{margin:8px 0;color:#465c5c;font-size:14px}article{display:grid;grid-template-columns:1.2fr 1fr;gap:32px}section{margin-top:24px}input,button,select{font:inherit;border:1px solid #9caca7;padding:8px 12px;border-radius:5px;color:inherit;background:white;min-height:44px}button{cursor:pointer;font-weight:600}button:hover:enabled{border-color:#004b43;background:#e1f3ea}button.primary{background:#006052;color:white;border:0}button.primary:hover:enabled{background:#00463e}button:disabled{opacity:.5;cursor:default}input:not([type=checkbox]){width:100%;min-width:0}input[type=checkbox]{width:19px;min-height:19px;accent-color:#006052}label{gap:6px;margin:10px 0}#list label{margin:0;padding:7px 4px;min-height:43px;border-bottom:1px solid #d5dad6;font:15px monospace}#list label:has(:checked){background:#dcefe5}#list label:has(:disabled){color:#647370}#list span{margin-left:auto;font:14px "Segoe UI",Arial,sans-serif}#status{font-weight:bold}#status[data-live=true]{color:#006052}#error{color:#972d18}progress{width:100%;accent-color:#006052}#feedback{min-height:20px}.danger{color:#922f1d}small{font:13px monospace}aside section+section{padding-top:18px;border-top:1px solid #b5c3be}@media(max-width:720px){article{display:block}main{padding:16px}}
+select{max-width:100%}#donation{width:100%}
+</style>
+<main>
+<header><div><h1>GoodGame Mock</h1><small id="channel"></small></div><div id="status">Проверка подключения…</div></header>
+<p class="danger">События меняют текущее поселение. Используйте отдельное сохранение.</p>
+<p id="error" role="alert"></p>
+<article>
+<section><h2>Действия и суммы</h2>
+<div class="row"><button id="all">Выбрать все</button><button id="clear">Снять выбор</button><button id="reload">Перечитать .cfg</button></div>
+<p>Для серии отметьте нужные действия. При совпадении цен оба варианта недоступны.</p>
+<div id="list"></div></section>
+<aside>
+<section><label>Ник для всех отправок<input id="name" maxlength="80" value="Mock" placeholder="Неизвестный"></label></section>
+<section><h2>Серия донатов · 10 секунд</h2><p>События выбираются с повторениями, интервалы случайные. Количество общее для всей серии.</p>
+<label>Событий за 10 секунд<input id="count" type="number" min="1" max="10000" value="20"></label>
+<div class="row"><button class="primary" disabled id="run">Старт</button><button disabled id="stop">Стоп</button><span id="selected"></span></div>
+<p id="result" role="status"></p><progress id="progress" value="0" max="1"></progress></section>
+<section><h2>Одиночное событие</h2>
+<select id="kind" aria-label="Тип события"><option value="payment">Донат · payment</option><option value="message">Сообщение · message</option></select>
+<label id="preset">Действие<select id="donation"><option value="">Своя сумма</option></select></label>
+<label id="price">Сумма<input id="amount" inputmode="decimal" placeholder="10.99"></label>
+<label>Текст<input id="text" maxlength="2000" placeholder="Комментарий к донату"></label>
+<button id="send" disabled>Отправить</button><p id="feedback" role="status"></p></section>
+<section><h2>Соединение</h2><label><input id="pong" type="checkbox" checked>Отвечать на ping</label><button id="disconnect" disabled>Разорвать соединение</button></section>
+</aside></article></main>
+<script>
+const $ = id => document.getElementById(id);
+let state = {}, signature = "", busy = false;
+const selected = () => Array.from($("list").querySelectorAll("input:checked"), el => el.value);
+function render() {
+  const live = !!state.joined;
+  $("status").textContent = live ? "Мод подключён" : "Ожидание мода";
+  $("status").dataset.live = live;
+  $("channel").textContent = `Канал ${state.channel || "—"} · ${location.host}`;
+  const prices = state.actions || {};
+  if (signature !== JSON.stringify(prices)) {
+    const keep = selected(); signature = JSON.stringify(prices); $("list").replaceChildren();
+    const menu = $("donation"), previous = menu.value;
+    menu.replaceChildren(new Option("Своя сумма", ""));
+    for (const [key,value] of Object.entries(prices)) {
+      const row = document.createElement("label"), box = document.createElement("input"), info = document.createElement("span");
+      const conflict = Object.values(prices).filter(v => v === value).length > 1;
+      box.type = "checkbox"; box.value = key; box.disabled = value <= 0 || conflict;
+      box.checked = !box.disabled && keep.includes(key);
+      info.textContent = value <= 0 ? "отключено" : conflict ? `${value} · конфликт` : value;
+      const option = new Option(`${key} · ${info.textContent}`, key);
+      option.disabled = box.disabled;
+      menu.add(option);
+      if (key === previous && !option.disabled) menu.value = key;
+      row.append(box, key, info); $("list").append(row);
+    }
+    updateSingle();
+  }
+  $("selected").textContent = `Выбрано: ${selected().length}`;
+  $("run").disabled = busy || !live || state.running || !selected().length || !$("count").valueAsNumber || !$("count").validity.valid;
+  $("stop").disabled = !state.running; $("reload").disabled = !!state.running;
+  $("send").disabled = busy || !live; $("disconnect").disabled = !live;
+  $("pong").checked = state.pong !== false;
+  $("progress").max = state.total || 1; $("progress").value = state.sent || 0;
+  $("result").textContent = state.total ? `${state.result} · отправлено ${state.sent} из ${state.total}` : "Серия ещё не запускалась";
+}
+async function refresh() {
+  try { const r = await fetch("/status"); state = await r.json(); }
+  catch { state = {...state, joined:false, running:false}; render(); $("status").textContent = "Сервер недоступен"; return; }
+  render();
+}
+async function post(route, body={}) {
+  busy = true; $("error").textContent = ""; $("feedback").textContent = ""; render();
+  try {
+    const r = await fetch("/"+route,{method:"POST", headers:{"Content-Type":"application/json","X-Mock":"1"}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error(await r.text() || `HTTP ${r.status}`);
+    if (route === "send") $("feedback").textContent = "Отправлено";
+  } catch (e) { $("error").textContent = e.message; }
+  finally { busy = false; await refresh(); }
+}
+for (const key of ["all","clear"]) $(key).onclick = () => {
+  for (const box of $("list").querySelectorAll("input:enabled")) box.checked = key === "all";
+  render();
+};
+$("list").onchange = $("count").oninput = render;
+$("run").onclick = () => post("run",{actions:selected(),count:$("count").valueAsNumber,name:$("name").value});
+$("send").onclick = () => {
+  const kind = $("kind").value, action = $("donation").value;
+  const amount = kind === "message" ? undefined : action ? String(state.actions[action]) : $("amount").value.replace(",",".");
+  post("send",{kind,name:$("name").value,amount,text:$("text").value});
+};
+function updateSingle() {
+  const chat = $("kind").value === "message";
+  $("preset").style.display = chat ? "none" : "flex";
+  $("price").style.display = chat || $("donation").value ? "none" : "flex";
+  $("text").placeholder = chat ? "!donate 10" : "Комментарий к донату";
+}
+$("kind").onchange = $("donation").onchange = updateSingle;
+$("pong").onchange = () => post("pong/"+$("pong").checked);
+for (const route of ["stop","disconnect","reload"]) $(route).onclick = () => post(route);
+async function poll(){await refresh();setTimeout(poll,state.running ? 200 : 1000)}
+poll();
+</script>
+</html>

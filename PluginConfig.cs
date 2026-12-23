@@ -1,52 +1,99 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AtS.GGintegration.Game;
+using AtS.GGintegration.Interaction;
 using BepInEx.Configuration;
 using UnityEngine;
 
-
 namespace AtS.GGintegration;
 
-internal static class PluginConfig
+internal sealed class PluginConfig : IDisposable
 {
-    public static ConfigEntry<string> _channelId =BindConfigParam("ChannelId", "37982","Channel ID");
-    public  static readonly ConfigEntry<bool> Enable = BindConfigParam("Enable", true, "Enable donation interactive");
-    public  static readonly ConfigEntry<bool> Debug = BindConfigParam("DEBUG", false, "DEBUG MODE");
-    
-    public  static ConfigEntry<int> _bloodFlowerAction = BindConfigParam("BloodFlower", 0, "Spawn blood flower");
-    public  static ConfigEntry<int> _giftGold = BindConfigParam("GiftGold", 0, "Get Amber 1/100 of donation amount");
-    public  static ConfigEntry<int> _giftGoods1 = BindConfigParam("GiftGoods", 0, "Get random goods 1/10 of donation amount");
-    public  static ConfigEntry<int> _giftGoods2 = BindConfigParam("GiftGoodGoods", 0, "Get random goods(increased chance)");
-    public  static ConfigEntry<int> _stealFood = BindConfigParam("StealFood", 0, "Steal some food");
-    public  static ConfigEntry<int> _stealAllFood = BindConfigParam("StealAllFood", 0, "Steal All food");
-    public  static ConfigEntry<int> _giftFood = BindConfigParam("GiftFood", 0, "Gift some food, 1/10 of donation amount");
-    public  static ConfigEntry<int> _upResolveImpact = BindConfigParam("BoostMood",0,"Increase the mood of Villager +1");
-    public  static ConfigEntry<int> _downResolveImpact = BindConfigParam("WeakMood",0,"Decrease the mood of Villager -1");
-    public  static ConfigEntry<int> _destroyRoads = BindConfigParam("DestroyRoads", 0, "Destroy all roads");
-    public  static ConfigEntry<int> _destroyBuilding = BindConfigParam("DestroyBuilding", 0, "Destroy random building");
-    public  static ConfigEntry<int> _traderArrival = BindConfigParam("TraderArrival", 0, "Force trader arrival");
-    public  static ConfigEntry<int> _upQueenImpatience = BindConfigParam("UpQueen", 0, "+1 The Queen's Impatience");
-    public static ConfigEntry<int> _downQueenImpatience = BindConfigParam("DownQueen", 0, "-1 The Queen's Impatience");
-    public static ConfigEntry<int> _newVillager = BindConfigParam("NewVillager", 0, "1 Newcomers");
-    public static ConfigEntry<int> _expelVillager = BindConfigParam("ExpelVillager", 0, "Expel a random settler");
+    private readonly Action<string> _warn;
+    private readonly object _settingsLock = new();
+    private readonly ConfigEntry<string> _channelId;
+    private readonly ConfigEntry<bool> _enable;
+    private readonly ConfigEntry<bool> _debug;
+    private readonly ConfigEntry<KeyCode> _panelKey;
+    private readonly (GameAction Action, ConfigEntry<int> Price)[] _prices;
+    private volatile InteractionSettings _snapshot;
+    private volatile string? _channel;
 
-    public static void PrintConfig()
+    public InteractionSettings Snapshot => _snapshot;
+    public string? Channel => _channel;
+    public bool Enabled { get => _enable.Value; set => _enable.Value = value; }
+    public KeyCode PanelKey => _panelKey.Value;
+    public string[] PriceLines { get; private set; } = [];
+
+    internal sealed class InteractionSettings(bool debug, InteractionEngine rules)
     {
-        Plugin.LogInfo($""" """);
+        public bool Debug { get; } = debug;
+        public InteractionEngine Rules { get; } = rules;
     }
 
-    private static ConfigEntry<T> BindConfigParam<T>(string configKey, T defaultValue, string description, string section = PluginInfo.PLUGIN_NAME)
+    public PluginConfig(ConfigFile config, Action<string> warn)
     {
-        Plugin.LogInfo($"BindConfigParam {configKey}");
-        var bind = Plugin.Instance.Config.Bind<T>(
-            section,
-            configKey,
-            defaultValue,
-            description
-        );
-        return bind;
+        _warn = warn;
+        _channelId = config.Bind("GoodGame", "ChannelId", "", "Numeric GoodGame channel ID only, not a name or URL");
+        _enable = config.Bind("GoodGame", "Enable", true, "Connect inside settlements");
+        _panelKey = config.Bind("GoodGame", "PanelKey", KeyCode.F8, "Toggle the GoodGame status and session log window");
+        _debug = config.Bind("GoodGame", "DEBUG", false, "Allow EVERY viewer to simulate payments with !donate");
+
+        _prices = DonationCatalog.All.Select(item =>
+            (item.Key, config.Bind("Actions", item.Key.ToString(), 0, item.Description))).ToArray();
+        _snapshot = new InteractionSettings(_debug.Value, BuildRules(_warn));
+        ValidateChannel(this, EventArgs.Empty);
+        foreach (var entry in _prices) entry.Price.SettingChanged += PricesChanged;
+        _debug.SettingChanged += DebugChanged;
+        _enable.SettingChanged += ValidateChannel;
+        _channelId.SettingChanged += ValidateChannel;
     }
 
-    public static void Reload()
+    private InteractionEngine BuildRules(Action<string> warn)
     {
-        Plugin.Instance.Config.Reload();
+        var prices = _prices.Select(p => (p.Action, Price: p.Price.Value)).ToArray();
+        var rules = new InteractionEngine(prices, warn);
+        PriceLines = prices.Where(p => p.Price != 0).Select(p =>
+            p.Price < 0 ? $"{p.Price}   {p.Action} · неверная цена" :
+            rules.Winner(p.Price) == p.Action ? $"{p.Price}   {p.Action}" :
+            $"{p.Price}   {p.Action} · конфликт: действует {rules.Winner(p.Price)}").ToArray();
+        return rules;
+    }
+
+    private void PricesChanged(object? sender, EventArgs args)
+    {
+        // Publish before logging: a listener can change another setting synchronously.
+        var warnings = new List<string>();
+        lock (_settingsLock)
+            _snapshot = new InteractionSettings(_debug.Value, BuildRules(warnings.Add));
+        foreach (var warning in warnings) _warn(warning);
+    }
+
+    private void DebugChanged(object? sender, EventArgs args)
+    {
+        lock (_settingsLock)
+            _snapshot = new InteractionSettings(_debug.Value, _snapshot.Rules);
+    }
+
+    private void ValidateChannel(object? sender, EventArgs args)
+    {
+        lock (_settingsLock)
+        {
+            var id = _channelId.Value?.Trim();
+            if (!_enable.Value) { _channel = null; return; }
+            _channel = id != null && Regex.IsMatch(id, @"\A[0-9]+\z") ? id : null;
+            if (_channel != null) return;
+        }
+        _warn("GoodGame: set ChannelId to a numeric channel ID. Connection disabled until corrected.");
+    }
+
+    public void Dispose()
+    {
+        foreach (var entry in _prices) entry.Price.SettingChanged -= PricesChanged;
+        _debug.SettingChanged -= DebugChanged;
+        _enable.SettingChanged -= ValidateChannel;
+        _channelId.SettingChanged -= ValidateChannel;
     }
 }

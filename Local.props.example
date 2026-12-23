@@ -1,0 +1,15 @@
+<Project>
+    <PropertyGroup>
+        <!-- Set an absolute path to your game installation. Forward slashes also work on Windows. -->
+        <StormPath>/path/to/Against the Storm</StormPath>
+        <!-- Windows example: C:/Games/SteamLibrary/steamapps/common/Against the Storm -->
+
+        <!-- Optional overrides for a mod-manager profile or a separate Managed directory:
+        <BepInExPath>/path/to/profile/BepInEx</BepInExPath>
+        <GameManagedPath>/path/to/Against the Storm_Data/Managed</GameManagedPath>
+        -->
+
+        <!-- Keep verification builds from updating the installed game. -->
+        <DeployToGame>false</DeployToGame>
+    </PropertyGroup>
+</Project>

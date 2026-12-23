@@ -1,117 +1,100 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using AtS.GGintegration.ws_client.Handlers;
-using AtS.GGintegration.ws_client.Services;
+using AtS.GGintegration.Events;
+using AtS.GGintegration.GoodGame;
+using AtS.GGintegration.GoodGame.Protocol;
+using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.ws_client;
 
-public class DonatClient
+internal sealed class DonatClient(string channel, PluginConfig settings, Func<bool> canExecute, SessionLog log)
 {
-    private readonly WebSocketService _ws;
-    private readonly MessageDispatcher _dispatcher;
+    private readonly Action<GameCommand> _execute = new DonatController(log).Execute;
+    private readonly CommandQueue _pending = new(message => Warn(log, message));
+    private CancellationTokenSource? _lifetime;
+    private Task _worker = Task.CompletedTask;
+    private bool _stopped;
+    public int Pending => _pending.Count;
 
-    private bool _running;
-    private bool _connected;
-    private CancellationTokenSource _cts;
-    private Task _runTask;
-    private TaskCompletionSource<bool> _welcomeReceivedTcs;
-
-    public DonatClient()
+    private static void Warn(SessionLog journal, string message)
     {
-        _ws = new WebSocketService("wss://chat-1.goodgame.ru/chat2/");
-
-        _dispatcher = new MessageDispatcher();
-
-        _dispatcher.Register(new PaymentHandler());
-        _dispatcher.Register(new PongHandler());
-        Plugin.LogInfo("DonatClient init2...");
-        
-        _dispatcher.Register(new WelcomeHandler(() => _welcomeReceivedTcs?.TrySetResult(true)));
-        _dispatcher.Register(new TextMessageHandler());
-
-
-        _ws.RawMessageReceived += _dispatcher.Dispatch;
-        Plugin.LogInfo("DonatClient init5...");
-        
-    }
-
-    private async Task StartInternalAsync()
-    {
-        int welcomeTimeoutMs = 10000;
-
-        _cts = new CancellationTokenSource();
-        _welcomeReceivedTcs = new TaskCompletionSource<bool>();
-
-        Plugin.LogInfo("Запуск WebSocket...");
-        await _ws.StartAsync(_cts.Token);
-
-        while (!_connected && !_cts.IsCancellationRequested)
-        {
-            // Ждём WelcomeMessage или таймаут
-            var timeoutTask = Task.Delay(welcomeTimeoutMs, _cts.Token);
-            var completedTask = await Task.WhenAny(_welcomeReceivedTcs.Task, timeoutTask);
-
-            if (completedTask == timeoutTask)
-                Plugin.LogInfo($"Не удалось получить WelcomeMessage за {welcomeTimeoutMs} мс, продолжаем.");
-            else
-            {
-                _connected = true;
-                Plugin.LogInfo("WelcomeMessage получен, можно Join.");
-            }
-        }
+        journal.Write(message, true);
+        Plugin.LogWarning(message);
     }
 
     public void Start()
     {
-        if (_running) return;
-        _running = true;
-
-        // Фоновая асинхронная задача, не блокирующая Unity main thread
-        _runTask = Task.Run(async () =>
+        if (_lifetime != null || _stopped) return;
+        _lifetime = new CancellationTokenSource();
+        var token = _lifetime.Token;
+        var previous = _worker;
+        _worker = Task.Run(async () =>
         {
+            await previous.ConfigureAwait(false);
+            if (token.IsCancellationRequested) return;
             try
             {
-                await StartInternalAsync();
-            }
-            catch (OperationCanceledException)
-            {
-                Plugin.LogInfo("DonatClient canceled");
+                var client = new GoodGameClient(channel, Accept, message => Warn(log, message), changed: log.Connection);
+                await client.RunAsync(token).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                Plugin.LogInfo($"Error in DonatClient: {ex}");
+                if (token.IsCancellationRequested) return;
+                log.Write($"Ошибка клиента: {ex.GetType().Name}", true);
+                Plugin.LogError(ex);
             }
         });
     }
 
-    public async Task JoinAsync(string channelId)
+    public void Reconnect()
     {
-        // Ждём, пока соединение завершит StartAsync
-        if (_runTask != null)
-            await _runTask;
-
-        Plugin.LogInfo($"Join to channel {channelId}");
-        _ws.SendJoin(channelId);
+        if (_stopped) return;
+        log.Write("Переподключение вручную");
+        CancelWorker();
+        Start();
     }
+
+    public void Drain() => _pending.Drain(canExecute, _execute);
 
     public void Stop()
     {
-        if (!_running) return;
-        _running = false;
-
-        Plugin.LogInfo("Остановка WebSocket...");
-        _cts?.Cancel();
-        _ws?.StopAsync();
-        _ws.RawMessageReceived -= _dispatcher.Dispatch;
+        if (_stopped) return;
+        _stopped = true;
+        _pending.Close();
+        log.Close();
+        CancelWorker();
     }
 
-    public async Task RestartAsync()
+    private void CancelWorker()
     {
-        Plugin.LogInfo("Перезапуск WebSocket...");
-        Stop();
-        await Task.Delay(500);
-        await StartInternalAsync();
+        var lifetime = _lifetime;
+        if (lifetime == null) return;
+        _lifetime = null;
+        lifetime.Cancel();
+        _ = ReleaseAsync(_worker, lifetime);
+    }
+
+    private static async Task ReleaseAsync(Task worker, CancellationTokenSource lifetime)
+    {
+        try { await worker.ConfigureAwait(false); }
+        finally { lifetime.Dispose(); }
+    }
+
+    // Read one published snapshot per frame from GoodGame, never live ConfigEntry values.
+    private void Accept(Incoming message)
+    {
+        var snapshot = settings.Snapshot;
+        var donation = message switch
+        {
+            Payment p => new DonationReceived(p.ChannelId, p.Amount, p.UserId, p.UserName, p.Message),
+            ChatMessage m when snapshot.Debug => DebugCommandParser.Parse(new MessageReceived(
+                m.ChannelId, m.UserId, m.UserName, m.MessageId, m.Timestamp, m.Text)),
+            _ => null
+        };
+        if (donation == null) return;
+        if (snapshot.Rules.Match(donation) is GameCommand command)
+            log.Donation(donation, _pending.Enqueue(command) ? command.Action.ToString() : "очередь переполнена");
+        else log.Donation(donation, "нет действия");
     }
 }

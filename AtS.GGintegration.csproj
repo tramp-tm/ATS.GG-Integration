@@ -1,35 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <!--        <TargetFramework>net8.0</TargetFramework>-->
         <TargetFramework>netstandard2.0</TargetFramework>
         <AssemblyName>ATS.GG-Integration</AssemblyName>
         <Description>Mod for Against The Storm. Comminicate with GoodgameRu</Description>
-        <Version>1.0.0</Version>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <LangVersion>latest</LangVersion>
-        <StormPath>/home/tramp/SteamLibraryExt4/steamapps/common/Against the Storm</StormPath>
-        <PluginDestPath>$(StormPath)\BepInEx\plugins\</PluginDestPath>
+        <!-- Read the release version during evaluation, before the SDK and PluginInfo generator run. -->
+        <_Manifest>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/manifest.json'))</_Manifest>
+        <_ReleaseVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_Manifest)', '&quot;version_number&quot;\s*:\s*&quot;((?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*))&quot;').Groups[1].Value)</_ReleaseVersion>
+        <Version>$(_ReleaseVersion)</Version>
+        <BepInExPluginGuid>$(AssemblyName)</BepInExPluginGuid>
+        <BepInExPluginName>$(AssemblyName)</BepInExPluginName>
+        <BepInExPluginVersion>$(Version)</BepInExPluginVersion>
+        <Nullable>enable</Nullable>
+        <LangVersion>12.0</LangVersion>
+        <RequiresGameAssemblies>true</RequiresGameAssemblies>
+        <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+        <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+        <RestoreLockedMode>true</RestoreLockedMode>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
 
     <ItemGroup>
-<!--        <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>-->
-        <PackageReference Include="Websocket.Client" Version="[3.2.52]"/>
-    </ItemGroup>
-    <ItemGroup>
-        <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all">
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="BepInEx.Core" Version="5.*">
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="BepInEx.PluginInfoProps" Version="1.*">
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="UnityEngine.Modules" Version="2021.*" IncludeAssets="compile">
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
+        <PackageReference Include="BepInEx.Analyzers" Version="1.0.8" PrivateAssets="all"/>
+        <PackageReference Include="BepInEx.Core" Version="5.4.21" IncludeAssets="compile;build;buildtransitive" PrivateAssets="all"/>
+        <PackageReference Include="BepInEx.PluginInfoProps" Version="1.1.0" PrivateAssets="all"/>
+        <PackageReference Include="UnityEngine.Modules" Version="2021.3.45" IncludeAssets="compile" PrivateAssets="all"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -37,33 +32,33 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/Assembly-CSharp.dll" Publicize="true" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/Newtonsoft.Json.dll" Publicize="false" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/Sirenix.Serialization.dll" Publicize="false" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/UniTask.dll" Publicize="false" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/Unity.TextMeshPro.dll" Publicize="false" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/UnityEngine.UI.dll" Publicize="false" private="false"/>
-        <Reference Include="$(StormPath)/Against the Storm_Data/Managed/Unity.InputSystem.dll" Publicize="false" private="false"/>
+        <Reference Include="$(GameManagedPath)/Assembly-CSharp.dll" GameAssembly="true" Publicize="true" Private="false"/>
+        <Reference Include="$(GameManagedPath)/Newtonsoft.Json.dll" GameAssembly="true" Private="false"/>
+        <Reference Include="$(GameManagedPath)/Sirenix.Serialization.dll" GameAssembly="true" Private="false"/>
     </ItemGroup>
 
-    <ItemGroup Condition="'$(TargetFramework.TrimEnd(`0123456789`))' == 'net'">
-        <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all"/>
-    </ItemGroup>
+    <Target Name="ValidatePluginIdentity" BeforeTargets="PrepareForBuild;AddGeneratedFile;Deploy">
+        <Error Condition="'$(_ReleaseVersion)' == ''"
+               Text="Set version_number in manifest.json to a three-part numeric release version without leading zeros."/>
+        <Error Condition="!$(AssemblyName.Equals('ATS.GG-Integration')) or
+                          !$(BepInExPluginGuid.Equals('$(AssemblyName)')) or
+                          !$(BepInExPluginName.Equals('$(AssemblyName)')) or
+                          !$([System.Text.RegularExpressions.Regex]::IsMatch('$(_Manifest)', '&quot;name&quot;\s*:\s*&quot;ATS[.]GG-Integration&quot;'))"
+               Text="Keep the published identity ATS.GG-Integration for the assembly, GUID and plugin name."/>
+        <Error Condition="'$(Version)' != '$(_ReleaseVersion)' or '$(BepInExPluginVersion)' != '$(_ReleaseVersion)' or
+                          ('$(AssemblyVersion)' != '' and '$(AssemblyVersion)' != '$(_ReleaseVersion).0') or
+                          ('$(FileVersion)' != '' and '$(FileVersion)' != '$(_ReleaseVersion).0') or
+                          ('$(InformationalVersion)' != '' and '$(InformationalVersion)' != '$(_ReleaseVersion)')"
+               Text="Conflicting version override: change version_number instead in manifest.json."/>
+    </Target>
 
-    <Target Name="Deploy" AfterTargets="Build">
+    <Target Name="Deploy" AfterTargets="Build"
+            Condition="'$(DeployToGame)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <Error Condition="'$(BepInExPath)' == '' or !Exists('$(BepInExPath)/plugins/')"
+               Text="Set BepInExPath to a BepInEx profile with an existing plugins directory."/>
         <ItemGroup>
-            <Assembly Include="$(OutputPath)\$(AssemblyName).dll"/>
-            <Assembly Include="$(OutputPath)\Websocket.Client.dll"/>
-<!--            <Assembly Include="$(OutputPath)\Newtonsoft.Json.dll"/>-->
-            <Assembly Include="$(OutputPath)\System.Reactive.dll"/>
-            <Assets Include="$(OutputPath)\assets\*.*"/>
+            <PluginFile Include="$(TargetPath);manifest.json"/>
         </ItemGroup>
-
-        <RemoveDir Directories="$(PluginDestPath)\$(AssemblyName)"/>
-        <MakeDir Directories="$(PluginDestPath)\$(AssemblyName)"/>
-
-        <Copy SourceFiles="@(Assembly)" DestinationFolder="$(PluginDestPath)\$(AssemblyName)"/>
-        <Copy SourceFiles="@(Assets)" DestinationFolder="$(PluginDestPath)\$(AssemblyName)\assets\"/>
-        <Copy SourceFiles="manifest.json" DestinationFolder="$(PluginDestPath)\$(AssemblyName)"/>
+        <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(BepInExPath)/plugins/$(AssemblyName)"/>
     </Target>
 </Project>
