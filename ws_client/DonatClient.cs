@@ -93,7 +93,9 @@ internal sealed class DonatClient(string channel, PluginConfig settings, Func<bo
             _ => null
         };
         if (donation == null) return;
-        if (snapshot.Rules.Match(donation) is GameCommand command)
+        if (!snapshot.IsInteractive(donation.Message))
+            log.Donation(donation, "нет ключевого слова");
+        else if (snapshot.Rules.Match(donation) is GameCommand command)
             log.Donation(donation, _pending.Enqueue(command) ? command.Action.ToString() : "очередь переполнена");
         else log.Donation(donation, "нет действия");
     }

@@ -20,7 +20,9 @@ internal static class PatchSignatureTests
         var targets = new[]
         {
             (Type: "Eremite.Controller.GameController", Method: "StartGame", Patch: "HookEveryGameStart"),
-            (Type: "Eremite.Controller.GameController", Method: "OnDestroy", Patch: "HookEveryGameStop")
+            (Type: "Eremite.Controller.GameController", Method: "OnDestroy", Patch: "HookEveryGameStop"),
+            (Type: "Eremite.View.HUD.RewardPickPopup", Method: "Rebuild", Patch: "RestoreCornerstoneControls"),
+            (Type: "Eremite.View.HUD.RewardPickPopup", Method: "Rebuild", Patch: "LimitCornerstoneControls")
         };
         var pluginType = FindType(plugin, "AtS.GGintegration.Plugin");
         var patchedMethods = 0;
@@ -61,7 +63,7 @@ internal static class PatchSignatureTests
             Require(parameters.SequenceEqual(new[] { "__instance" }),
                 "Harmony injection names changed: " + target.Patch);
             var attributes = patch.GetCustomAttributes().Select(plugin.GetCustomAttribute).ToArray();
-            var kind = target.Method == "OnDestroy" ? "HarmonyLib.HarmonyPrefix" : "HarmonyLib.HarmonyPostfix";
+            var kind = target.Patch is "HookEveryGameStop" or "RestoreCornerstoneControls" ? "HarmonyLib.HarmonyPrefix" : "HarmonyLib.HarmonyPostfix";
             Require(attributes.Select(a => AttributeName(plugin, a)).Where(n => n == "HarmonyLib.HarmonyPrefix" ||
                 n == "HarmonyLib.HarmonyPostfix").SequenceEqual(new[] { kind }), "Unexpected patch type: " + target.Patch);
             var annotation = attributes.Single(a => AttributeName(plugin, a) == "HarmonyLib.HarmonyPatch");

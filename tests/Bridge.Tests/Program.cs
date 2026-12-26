@@ -346,7 +346,128 @@ Check("ruin exception reports removal without retry or technical text", () =>
 });
 BuildingCreator.ThrowOnCreate = false;
 GameMB.ReputationService = new();
+{
+    var pool = GameMB.BiomeService.wildcards = new BlueprintDouble[] { new(), new(), new() };
+    var grants = GameMB.EffectsService;
+    GameMB.GameContentService.Known.Add(pool[0].building);
+    MB.MetaConditionsService.Known.Add(pool[0].building);
+    Check("no blueprint already known or locked by progression", () => bridge.Execute(Contraband).Status == NoTarget && grants.Picks == 0);
+    MB.MetaConditionsService.Known.Add(pool[1].building);
+    MB.MetaConditionsService.Known.Add(pool[2].building);
+    GameMB.ReputationService.Finished = true;
+    Check("no blueprint after settlement end", () => bridge.Execute(Contraband).Status == Unavailable && grants.Picks == 0);
+    GameMB.ReputationService.Finished = false;
+    Check("one wildcard per donation without unlocking a building", () => bridge.Execute(Contraband).Status == Applied &&
+        grants.Picks == 1 && GameMB.GameContentService.Known.Count == 1);
+    Check("wildcards stack up to remaining choices", () => bridge.Execute(Contraband).Status == Applied && grants.Picks == 2 &&
+        bridge.Execute(Contraband).Status == NoTarget && grants.Picks == 2);
+}
 Serviceable.Settings = new();
+{
+    var state = GameMB.StateService.Cornerstones;
+    var picks = state.currentPicks;
+    var stones = MB.Settings.Stones;
+    EffectModel Stone(string name) => stones[name] = new() { Name = name, DisplayName = name };
+    var basic = Stone("basic");
+    var late = Stone("late");
+    var legend = Stone("legend");
+    legend.rarity = EffectRarity.Legendary;
+    var upgrade = Stone("upgrade");
+    var special = Stone("[T] Meat +2");
+    var gone = Stone("gone");
+    gone.isEthereal = true;
+    var locked = Stone("locked");
+    locked.Enabled = false;
+    MB.Settings.altarEffects = [new() { regularEffect = basic, upgradedEffect = upgrade }];
+    GameMB.Biome.SeasonRewards = [
+        new() { year = 1, effectsTable = new() { effects = [new(gone, 10), new(locked, 10), new(basic, 1)] } },
+        new() { year = 2, effectsTable = new() { effects = [new(legend, 1)] } },
+        new() { year = 5, effectsTable = new() { effects = [new(late, 1)] } }];
+    bool Draw(int roll, string expected, int weight = 0)
+    {
+        UnityEngine.Random.Rolls.Enqueue(roll);
+        UnityEngine.Random.Rolls.Enqueue(weight);
+        var result = bridge.Execute(RandomCornerstone);
+        return result.Status == Applied && result.Subject == expected && picks[^1].isExtra &&
+            picks[^1].options is [var name] && name == expected && CornerstoneActions.IsDonation(picks[^1]);
+    }
+    foreach (var (roll, expected) in new[] { (49, "basic"), (50, "legend"), (70, "upgrade"), (95, special.Name) })
+    {
+        picks.Clear();
+        Check("cornerstone roll " + roll, () => Draw(roll, expected));
+    }
+    Check("one change per offer; no immediate perk", () => GameMB.CornerstonesService.Changes == 4 && state.activeCornerstones.Count == 0);
+    picks.Clear();
+    var ordinary = new RewardPickState { options = [basic.Name, legend.Name] };
+    picks.Add(ordinary);
+    Check("pending ordinary options exclude upgrade and duplicates", () => Draw(4, special.Name) &&
+        picks[0] == ordinary && !CornerstoneActions.IsDonation(ordinary) && bridge.Execute(RandomCornerstone).Status == NoTarget);
+    picks.Clear();
+    state.activeCornerstones.Add(upgrade.Name);
+    Check("active upgrade blocks base", () => Draw(0, legend.Name));
+    state.activeCornerstones.Clear();
+    GameMB.PerksService.Owned.Add(basic.Name);
+    Check("owned base perk blocks upgrade", () => Draw(50, special.Name));
+    GameMB.PerksService.Owned.Clear();
+    picks.Clear();
+    GameMB.CalendarService.Year = 5;
+    var eggs = Stone("Eggs 15pm");
+    Check("year five changes epic pool", () => Draw(0, late.Name));
+    Check("special weights after empty annual pools", () => Draw(25, eggs.Name, 99) && Draw(25, special.Name, 49));
+    picks.Clear();
+    late.blockedBy = [basic];
+    special.blockedBy = [late];
+    picks.Add(ordinary);
+    eggs.Enabled = false;
+    special.Enabled = false;
+    Check("blocked by pending regular stone", () => bridge.Execute(RandomCornerstone).Status == NoTarget);
+    picks.Clear();
+    picks.Add(new() { options = [upgrade.Name] });
+    GameMB.CalendarService.Year = 1;
+    Check("pending upgrade blocks regular stone", () => Draw(0, legend.Name) && bridge.Execute(RandomCornerstone).Status == NoTarget);
+    picks.Clear();
+    var fourth = Stone("fourth");
+    var sixth = Stone("sixth");
+    fourth.rarity = sixth.rarity = EffectRarity.Legendary;
+    GameMB.Biome.SeasonRewards.Add(new() { year = 4, effectsTable = new() { effects = [new(legend, 50), new(fourth, 100)] } });
+    GameMB.Biome.SeasonRewards.Add(new() { year = 6, effectsTable = new() { effects = [new(sixth, 100)] } });
+    GameMB.CalendarService.Year = 4;
+    Check("year four legendary weight boundary", () => Draw(50, fourth.Name, 50) && picks[0].date == 4);
+    picks.Clear();
+    GameMB.CalendarService.Year = 11;
+    Check("year six legendary table persists after last annual choice", () => Draw(50, sixth.Name, 99) && picks[0].date == 6);
+    picks.Clear();
+    GameMB.Biome.SeasonRewards.Clear();
+    GameMB.Biome.SeasonRewards.Add(new() { year = 1 });
+    var water = Stone("Storm Water for Woodcutters");
+    MB.Settings.altarEffects = [new() { regularEffect = water, upgradedEffect = upgrade, Unlocked = false }];
+    state.activeCornerstones.Add(upgrade.Name);
+    Stone("Frog Adding Grace Period");
+    Stone("Blight Rate for Resolve Reputation - No Rep From Resolve - Holder");
+    Stone("[Altar] Construction cost for nodes");
+    Check("special excludes unlisted models and base of active altar stone", () => bridge.Execute(RandomCornerstone).Status == NoTarget);
+    state.activeCornerstones.Clear();
+    water.Enabled = false;
+    Check("special respects native eligibility", () => bridge.Execute(RandomCornerstone).Status == NoTarget);
+    water.Enabled = true;
+    special.Enabled = true;
+    string[] additions = ["Storm Water for Woodcutters", "Blight Rate for Resolve Reputation", "Construction cost for nodes",
+        "Fishmen Lower Negative Mysteries", "Amber for Trade Packs", "Woodcutting speed for water",
+        "Extra Prod for consumption", "Villagers For Corruption", "Blight Fighter Speed"];
+    foreach (var name in additions)
+    {
+        if (name != water.Name) Stone(name);
+        Check("special after tutorial weight: " + name, () => Draw(4, name, 149));
+        UnityEngine.Random.Rolls.Clear();
+    }
+    Check("special pool exhausted after each offer once", () => Draw(0, special.Name, 49) &&
+        bridge.Execute(RandomCornerstone).Status == NoTarget);
+    picks.Clear();
+    UnityEngine.Random.Rolls.Clear();
+    GameMB.ReputationService.Finished = true;
+    Check("no stone after game end", () => bridge.Execute(RandomCornerstone).Status == Unavailable);
+    GameMB.ReputationService.Finished = false;
+}
 int creations = BuildingCreator.Calls;
 Check("missing flower effect", () => SpawnActions.BloodFlower().Status == Unavailable);
 var effect = Serviceable.Settings.RelicEffects["Spawn Blood Flower Near Hearth"] = new();

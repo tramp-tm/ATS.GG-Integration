@@ -86,7 +86,11 @@ internal static class DonationCatalog
         new(GameAction.Riot, "Unassign all villagers from their workplaces, including firekeepers, until reassigned",
             VillagerActions.Riot, "устроил бунт", "попытался устроить бунт", "Нет жителей, назначенных на рабочие места."),
         new(GameAction.WanderingTrader, "Bring a random glade trader to a random free spot on revealed land for 60 game seconds, without using the trading post",
-            SpawnActions.WanderingTrader, "привёл бродячего торговца", "попытался привести бродячего торговца", "Не удалось найти свободное место для торговца.")
+            SpawnActions.WanderingTrader, "привёл бродячего торговца", "попытался привести бродячего торговца", "Не удалось найти свободное место для торговца."),
+        new(GameAction.Contraband, "Choose one available building blueprint using the native wildcard picker",
+            BlueprintActions.Contraband, "доставил контрабанду", "попытался доставить контрабанду", "Нет доступных чертежей для дополнительного выбора."),
+        new(GameAction.RandomCornerstone, "Offer one random cornerstone to accept without reroll, expansion or decline",
+            CornerstoneActions.Offer, "принёс краеугольный камень", "попытался принести краеугольный камень", "Нет доступных краеугольных камней.")
     ]);
 
     private static readonly Dictionary<GameAction, DonationAction> ByKey = All.ToDictionary(item => item.Key);

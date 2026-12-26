@@ -35,6 +35,8 @@
         <Reference Include="$(GameManagedPath)/Assembly-CSharp.dll" GameAssembly="true" Publicize="true" Private="false"/>
         <Reference Include="$(GameManagedPath)/Newtonsoft.Json.dll" GameAssembly="true" Private="false"/>
         <Reference Include="$(GameManagedPath)/Sirenix.Serialization.dll" GameAssembly="true" Private="false"/>
+        <Reference Include="$(GameManagedPath)/UniRx.dll" GameAssembly="true" Private="false"/>
+        <Reference Include="$(GameManagedPath)/UnityEngine.UI.dll" GameAssembly="true" Private="false"/>
     </ItemGroup>
 
     <Target Name="ValidatePluginIdentity" BeforeTargets="PrepareForBuild;AddGeneratedFile;Deploy">

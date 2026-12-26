@@ -1,9 +1,12 @@
 using System;
+using System.Runtime.CompilerServices;
+using AtS.GGintegration.Game;
 using AtS.GGintegration.UI;
 using AtS.GGintegration.ws_client;
 using BepInEx;
 using Eremite.Controller;
 using Eremite.Services;
+using Eremite.View.HUD;
 using HarmonyLib;
 
 namespace AtS.GGintegration
@@ -94,6 +97,38 @@ namespace AtS.GGintegration
             var owner = Instance;
             if (owner == null || !owner._active || !ReferenceEquals(owner._settlement, __instance)) return;
             owner.EndSettlement();
+        }
+
+        // CheckForNext reuses the same popup. Undo only our changes before native setup runs again.
+        private static readonly ConditionalWeakTable<RewardPickPopup, Action> RestoreControls = new();
+
+        [HarmonyPatch(typeof(RewardPickPopup), nameof(RewardPickPopup.Rebuild))]
+        [HarmonyPrefix]
+        private static void RestoreCornerstoneControls(RewardPickPopup __instance)
+        {
+            if (!RestoreControls.TryGetValue(__instance, out var restore)) return;
+            RestoreControls.Remove(__instance);
+            restore();
+        }
+
+        [HarmonyPatch(typeof(RewardPickPopup), nameof(RewardPickPopup.Rebuild))]
+        [HarmonyPostfix]
+        private static void LimitCornerstoneControls(RewardPickPopup __instance)
+        {
+            if (!CornerstoneActions.IsDonation(__instance.State)) return;
+            var skip = __instance.skipButton.gameObject;
+            var reroll = __instance.rerollButton.gameObject;
+            var extend = __instance.extendSlot.gameObject;
+            bool showSkip = skip.activeSelf, showReroll = reroll.activeSelf, showExtend = extend.activeSelf;
+            RestoreControls.Add(__instance, () =>
+            {
+                skip.SetActive(showSkip);
+                reroll.SetActive(showReroll);
+                extend.SetActive(showExtend);
+            });
+            skip.SetActive(false);
+            reroll.SetActive(false);
+            extend.SetActive(false);
         }
 
         private void StopClient()

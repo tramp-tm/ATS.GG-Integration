@@ -6,7 +6,8 @@ internal enum GameAction
 {
     GiftGold, GiftGoods, GiftGoodGoods, StealFood, StealAllFood, GiftFood,
     DestroyRoads, DestroyBuilding, TraderArrival, NewVillager, ExpelVillager, StealGoods,
-    GiftFuel, StealFuel, BloodFlower, UpQueen, DownQueen, RandomOre, SmallCache, Riot, WanderingTrader
+    GiftFuel, StealFuel, BloodFlower, UpQueen, DownQueen, RandomOre, SmallCache, Riot, WanderingTrader, Contraband,
+    RandomCornerstone
 }
 
 internal sealed class GameCommand(GameAction action, string? userName)

@@ -82,6 +82,21 @@ namespace BepInEx.Configuration
         public void Save() {}
     }
 }
+namespace Eremite.View.HUD
+{
+    public class RewardPickPopup
+    {
+        public bool State;
+        public Control skipButton = new(), rerollButton = new(), extendSlot = new(), closeButton = new();
+        public void Rebuild() { }
+    }
+    public class Control
+    {
+        public Control gameObject => this;
+        public bool activeSelf = true;
+        public void SetActive(bool active) => activeSelf = active;
+    }
+}
 namespace Eremite.Services
 {
     public class TimeScaleService
@@ -197,6 +212,16 @@ namespace AtS.GGintegration.Game
             Flowers++;
             return ActionResult.Applied("Багряный цветок (дубль)");
         }
+    }
+
+    internal static class CornerstoneActions
+    {
+        public static bool IsDonation(bool state) => state;
+        public static ActionResult Offer() => ActionResult.Applied("Сети");
+    }
+    internal static class BlueprintActions
+    {
+        public static ActionResult Contraband() => ActionResult.Applied("Выберите один из доступных чертежей.");
     }
 
     internal static class TradeActions

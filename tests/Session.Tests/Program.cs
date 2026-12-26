@@ -159,6 +159,26 @@ internal static class Program
         Invoke(duplicate, "OnDestroy");
         Check(Plugin.Instance == host && PatchOwner.Calls == 2 && PatchOwner.Owners.Contains(PluginInfo.PLUGIN_GUID),
             "single active owner after repeated initialization");
+        var popup = new Eremite.View.HUD.RewardPickPopup { State = true };
+        void Rebuild()
+        {
+            foreach (var name in new[] { "RestoreCornerstoneControls", "LimitCornerstoneControls" })
+                Invoke(null, name, popup);
+        }
+        Rebuild();
+        Rebuild();
+        Check(!popup.skipButton.activeSelf && !popup.rerollButton.activeSelf && !popup.extendSlot.activeSelf && popup.closeButton.activeSelf,
+            "donated stone stays accept-only on reopen with close available");
+        popup.State = false;
+        Rebuild();
+        Check(popup.skipButton.activeSelf && popup.rerollButton.activeSelf && popup.extendSlot.activeSelf,
+            "ordinary offer in same popup regains controls");
+        popup.extendSlot.SetActive(false);
+        popup.State = true;
+        Rebuild();
+        popup.State = false;
+        Rebuild();
+        Check(!popup.extendSlot.activeSelf, "do not enable an unavailable native extension");
         var first = new GameController();
         var second = new GameController();
         void Start(GameController game)
@@ -206,10 +226,20 @@ internal static class Program
         ws.Receive(pay.Replace("10", "777").Replace("null", "\"<b>test</b>\""));
         var unmatched = Draw(host);
         Check(unmatched.Contains("777") && unmatched.Contains("нет действия") && unmatched.Contains("test") && !unmatched.Contains("<b>"), "unmatched donation and safe comment");
+        var keywords = host.Config.Bind("GoodGame", "InteractionKeywords", "", "");
+        keywords.Value = " буря, !ats , ,";
+        ws.Receive(pay);
+        ws.Receive(pay.Replace("null", "\"буряков\""));
+        ws.Receive(pay.Replace("null", "\"супербуря\""));
+        Tick();
+        Check(GameBridge.Awards == 0 && Draw(host).Contains("нет ключевого слова"),
+            "payments without a whole keyword stay in the log only");
+        ws.Receive(pay.Replace("null", "\"Привет, БУРЯ! буря\""));
+        ws.Receive(pay.Replace("10", "777").Replace("null", "\"буря\""));
+        keywords.Value = "";
         ws.Receive(chat);
         ws.Receive(chat.Replace("!donate 10", "!donate"));
         ws.Receive(welcome);
-        ws.Receive(pay);
         ws.Receive("{");
         ws.Receive("");
         ws.Receive("{}");
@@ -221,7 +251,7 @@ internal static class Program
         Check(GameBridge.Awards == 0, "network does not invoke game actions");
         Tick();
         Check(GameBridge.Awards == 2 && GameBridge.Notifications == 2 && ws.Joins.SequenceEqual(new[] { "42" }),
-            "valid payments around bad frames; configured channel only");
+            "keyword and price required once per payment; clearing keywords restores price-only matching");
         GameBridge.FailNext = true;
         ws.Receive(pay);
         ws.Receive(pay);
@@ -341,6 +371,16 @@ internal static class Program
         Invoke(reconnect, "Update");
         Check(GameBridge.Awards == 7, "resume keeps pre-disconnect debug and post-rejoin payment exactly once");
         Maintenance(reconnect, recovered, pay);
+        var filter = reconnect.Config.Bind("GoodGame", "InteractionKeywords", "", "");
+        var beforeFilter = GameBridge.Awards;
+        filter.Value = " буря, !ats , ,";
+        recovered.Receive(chat);
+        recovered.Receive(chat.Replace("!donate 10", "!donate 10.99 !ATS подарок"));
+        filter.Value = "новое";
+        recovered.Receive(pay.Replace("null", "\"буря\""));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.Awards == beforeFilter + 1, "debug uses comment keyword at admission and live edits affect only future payments");
+        filter.Value = "";
         var beforeFraction = GameBridge.Awards;
         recovered.Receive(pay.Replace("10", "10.99"));
         Invoke(reconnect, "Update");
@@ -429,6 +469,16 @@ internal static class Program
         Invoke(reconnect, "Update");
         Check(GameBridge.LastNews == "guest привёл бродячего торговца" && GameBridge.LastTooltip == "Шаман",
             "configured wandering trader payment at zero speed");
+        reconnect.Config.Bind("Actions", "Contraband", 0, "").Value = 64;
+        recovered.Receive(pay.Replace("10", "64"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest доставил контрабанду" && GameBridge.LastTooltip == "Выберите один из доступных чертежей.",
+            "configured Contraband payment grants a blueprint choice");
+        reconnect.Config.Bind("Actions", "RandomCornerstone", 0, "").Value = 65;
+        recovered.Receive(pay.Replace("10", "65"));
+        Invoke(reconnect, "Update");
+        Check(GameBridge.LastNews == "guest принёс краеугольный камень" && GameBridge.LastTooltip == "Сети",
+            "configured RandomCornerstone payment offers one named stone");
         reconnect.Config.Bind("Actions", "SmallCache", 0, "").Value = 62;
         recovered.Receive(pay.Replace("10", "62"));
         Invoke(reconnect, "Update");
