@@ -48,7 +48,7 @@ internal static class HarmonyDiscoveryTests
             var info = field.GetValue(patch);
             return ((MethodInfo)info.GetType().GetField("method").GetValue(info)).Name;
         }).OrderBy(name => name).ToArray();
-        if (!names.SequenceEqual(new[] { "HookEveryGameStart", "HookEveryGameStop", "LimitCornerstoneControls", "RestoreCornerstoneControls" }))
+        if (!names.SequenceEqual(new[] { "GiantsCapacity", "GiantsProduction", "GiantsSpeed", "HookEveryGameStart", "HookEveryGameStop", "LimitCornerstoneControls", "PreserveTemporaryExtension", "RegisterTemporaryEffects", "RestoreCornerstoneControls", "RestoreStrikeTask", "SetTemporaryFrame" }))
             throw new Exception("Unexpected Harmony patches: " + string.Join(", ", names));
         Console.WriteLine($"PASS: HarmonyX {harmony.GetName().Version} discovered {string.Join(", ", names)}");
         foreach (var name in new[] { "Prepare", "Cleanup", "TargetMethod", "TargetMethods" })

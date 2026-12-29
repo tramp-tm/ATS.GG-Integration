@@ -9,6 +9,13 @@ using Eremite.Model;
 using Eremite.Services;
 
 int failures = 0, total = 0;
+int lastGroup = 0;
+void Complete(string id)
+{
+    if (total == lastGroup) throw new InvalidOperationException("Empty scenario: " + id);
+    lastGroup = total;
+    Console.WriteLine("GROUP " + id);
+}
 void Check(string name, Func<bool> test)
 {
     total++;
@@ -24,10 +31,16 @@ void Check(string name, Func<bool> test)
     }
 }
 
+TemporaryEffectTests.Run(Check);
+Complete("Temporary");
+DonationRoutingTests.Run(Check);
+Complete("Routing");
+
 var old = GameService.StorageService;
 old.Stock["fish"] = 1;
 Serviceable.Settings.Goods = [new() { Name = "fish" }];
-var bridge = new GameBridge();
+var bridge = new GameBridge(new TemporaryCommands(() => throw new InvalidOperationException(), _ => throw new InvalidOperationException(),
+    () => throw new InvalidOperationException()));
 Check("first settlement", () => bridge.Execute(GiftFood).Status == Applied && old.Stock["fish"] == 11);
 var stock = GameService.StorageService = new();
 stock.Stock["pie"] = 1;
@@ -125,6 +138,38 @@ stock.Stock["pie"] = 2;
 var theft = bridge.Execute(StealAllFood);
 Check("steal only food", () => theft.Status == Applied && stock.Stock["pie"] == 0 &&
     stock.Stock["fish"] == 0 && stock.GetAmount("grain") == 20);
+foreach (var fault in new[] { "before", "second", "after", "owner", "settlement" })
+{
+    Check("food interruption: " + fault, () =>
+    {
+        var storage = GameService.StorageService = new();
+        var owner = GameMB.StateService;
+        storage.Stock["pie"] = 2;
+        storage.Stock["fish"] = 4;
+        int calls = 0;
+        storage.BeforeRemove = good =>
+        {
+            calls++;
+            if (fault == "before" || fault == "second" && good.Name == "fish") throw new Exception("storage fault");
+        };
+        storage.AfterRemove = _ =>
+        {
+            if (fault == "after") throw new Exception("storage fault");
+            if (fault == "owner") GameService.StorageService = new();
+            if (fault == "settlement") GameMB.StateService = new();
+        };
+        try
+        {
+            var result = bridge.Execute(StealAllFood);
+            if (fault == "before") return result.Status == Failed && storage.GetAmount("pie") == 2 && calls == 1;
+            return result.Status == Partial && result.Goods is [{ Name: "pie", Amount: 2 }] &&
+                storage.GetAmount("fish") == 4 && storage.GetAmount("pie") == 0 && calls == (fault == "second" ? 2 : 1) &&
+                GameNotifications.Publish(StealAllFood, result, "guest") && Serviceable.NewsService.News == "guest украл еду" &&
+                Serviceable.NewsService.Tooltip == "2 <sprite> pie\nКража всей еды не подтверждена.";
+        }
+        finally { GameService.StorageService = stock; GameMB.StateService = owner; }
+    });
+}
 var coal = Material("coal");
 coal.canBeBurned = true;
 coal.tradingSellValue = 3;
@@ -164,6 +209,7 @@ Serviceable.Settings.Destroyed = true;
 Check("dead settings", () => bridge.Execute(GiftGold).Status == Unavailable);
 Serviceable.Settings = null;
 Check("missing settings", () => bridge.Execute(GiftFood).Status == Unavailable);
+Complete("Storage");
 var villagers = GameMB.VillagersService;
 GameMB.RacesService.Races = [];
 Check("empty races", () => bridge.Execute(NewVillager).Status == NoTarget && villagers.Spawns == 0);
@@ -202,6 +248,7 @@ Check("exile snapshot", () => GameNotifications.Publish(ExpelVillager, bridge.Ex
     news.Tooltip == "fox — Kit" && news.Icon == raceIcon && GameMB.EffectsService.Block == null);
 Check("second exile protects survivor before registry cleanup", () => !first.state.isAlive &&
     bridge.Execute(ExpelVillager).Status == NoTarget && villagers.Villagers[2].state.isAlive);
+Complete("Villagers");
 Check("missing reputation service", () => QueenActions.Change(1).Status == Unavailable);
 var queen = GameMB.ReputationService = new() { Penalty = 3.5f };
 Check("raise impatience by one", () => bridge.Execute(UpQueen).Status == Applied && queen.Penalty == 4.5f && queen.Calls == 1);
@@ -224,6 +271,7 @@ Check("finished settlement stays unchanged", () => QueenActions.Change(-1).Statu
 queen.Finished = false;
 queen.IgnoreChange = true;
 Check("ignored change is not success or retried", () => QueenActions.Change(-1).Status == Failed && queen.Calls == 2);
+Complete("Queen");
 var trade = GameMB.TradeService;
 trade.Visiting = true;
 Check("do not force departure of visiting trader", () => bridge.Execute(TraderArrival).Status == NoTarget && trade.Arrivals == 0);
@@ -246,43 +294,9 @@ Check("schedule one trader", () => GameNotifications.Publish(TraderArrival, brid
     news.Tooltip == "Zorg" && trade.Arrivals == 1);
 GameMB.TradeService = null;
 Check("absent trade service", () => bridge.Execute(TraderArrival).Status == Unavailable);
-Check("anonymous news", () => GameNotifications.Publish(TraderArrival, ActionResult.Applied(), null) &&
-    news.News == "Неизвестный призвал торговца" && string.IsNullOrEmpty(news.Tooltip));
-Check("named news", () => GameNotifications.Publish(NewVillager, ActionResult.Applied("fox — Kit"), "guest") &&
-    news.News == "guest привёл нового жителя" && news.Tooltip == "fox — Kit");
-Check("no target is not viewer speech", () => GameNotifications.Publish(ExpelVillager, ActionResult.NoTarget, "guest") &&
-    news.News == "guest попытался изгнать жителя" && news.Tooltip == "Нельзя изгнать последнего жителя.");
-Check("blank viewer fallback", () => GameNotifications.Publish(TraderArrival, ActionResult.NoTarget, "  ") &&
-    news.News == "Неизвестный попытался призвать торговца" &&
-    news.Tooltip == "Основной торговец уже назначен или находится в поселении.");
-Check("technical details stay out of news", () => !GameNotifications.Publish(GiftGold, ActionResult.Failed("internal"), "guest") &&
-    !GameNotifications.Publish(GiftGold, ActionResult.Unavailable, "guest") &&
-    news.Tooltip == "Основной торговец уже назначен или находится в поселении.");
-Check("all actions have distinct success and no-target templates", () =>
-{
-    foreach (var action in Enum.GetValues<GameAction>())
-    {
-        var item = DonationCatalog.Get(action);
-        if (item.Execute == null || string.IsNullOrWhiteSpace(item.Reason) || string.IsNullOrWhiteSpace(item.NoTarget) ||
-            string.IsNullOrWhiteSpace(item.Success) || item.NoTarget == item.Success) return false;
-    }
-    return true;
-});
-Serviceable.Settings = new();
-foreach (var item in DonationCatalog.All)
-{
-    var goods = item.Key is GiftGold or GiftGoods or GiftGoodGoods or GiftFood or GiftFuel or StealFuel or StealGoods or StealFood or StealAllFood;
-    var sample = goods ? ActionResult.Transferred(new Good("item", 3)) : ActionResult.Applied("detail");
-    Check(item.Key + " success content and details", () =>
-        GameNotifications.Publish(item.Key, sample, "guest") &&
-        news.News == "guest " + item.Success && news.Tooltip == (goods ? "3 <sprite> item" : "detail"));
-    Check(item.Key + " attempt and reason", () => GameNotifications.Publish(item.Key, ActionResult.NoTarget, "") &&
-        news.News == "Неизвестный " + item.NoTarget && news.Tooltip == item.Reason);
-}
-Serviceable.NewsService = null;
-Check("absent news service", () => !GameNotifications.Publish(TraderArrival, ActionResult.Applied(), "guest"));
-
-Serviceable.NewsService = news;
+Complete("Trade");
+NotificationTests.Run(Check);
+Complete("News");
 var roads = GameMB.BuildingsService.Roads;
 Check("empty roads", () => bridge.Execute(DestroyRoads).Status == NoTarget);
 var stuck = roads[1] = new();
@@ -299,9 +313,22 @@ roads[6] = new() { OnRemove = () => { roads.Remove(6); roads.Remove(7); } };
 roads[7] = new() { OnRemove = () => { roads.Remove(6); roads.Remove(7); } };
 Check("count roads removed by callbacks", () => GameNotifications.Publish(DestroyRoads, bridge.Execute(DestroyRoads), "guest") &&
     news.Tooltip == "Разрушено дорог: 2");
+Check("road interruption: stop on registry swap", () =>
+{
+    roads.Clear();
+    roads[8] = new() { OnRemove = () => { roads.Remove(8); GameMB.BuildingsService.Roads = new(); } };
+    var untouched = roads[9] = new() { OnRemove = () => roads.Remove(9) };
+    try
+    {
+        var result = bridge.Execute(DestroyRoads);
+        return result.Status == Partial && result.RoadsRemoved == 1 && !untouched.Destroyed;
+    }
+    finally { GameMB.BuildingsService.Roads = roads; roads.Clear(); }
+});
 roads[4] = new() { Destroyed = true };
 Check("dead road", () => bridge.Execute(DestroyRoads).Status == NoTarget);
 
+Complete("Roads");
 var buildings = GameMB.BuildingsService.Buildings;
 Check("empty buildings", () => bridge.Execute(DestroyBuilding).Status == NoTarget);
 var hut = buildings[1] = new();
@@ -345,23 +372,45 @@ Check("ruin exception reports removal without retry or technical text", () =>
         !news.Tooltip.Contains("creator failed") && buildings[1].Destroyed && BuildingCreator.Calls == beforeRuin + 1;
 });
 BuildingCreator.ThrowOnCreate = false;
-GameMB.ReputationService = new();
+foreach (var fault in new[] { "before", "after", "replace", "registry", "owner" })
 {
-    var pool = GameMB.BiomeService.wildcards = new BlueprintDouble[] { new(), new(), new() };
-    var grants = GameMB.EffectsService;
-    GameMB.GameContentService.Known.Add(pool[0].building);
-    MB.MetaConditionsService.Known.Add(pool[0].building);
-    Check("no blueprint already known or locked by progression", () => bridge.Execute(Contraband).Status == NoTarget && grants.Picks == 0);
-    MB.MetaConditionsService.Known.Add(pool[1].building);
-    MB.MetaConditionsService.Known.Add(pool[2].building);
-    GameMB.ReputationService.Finished = true;
-    Check("no blueprint after settlement end", () => bridge.Execute(Contraband).Status == Unavailable && grants.Picks == 0);
-    GameMB.ReputationService.Finished = false;
-    Check("one wildcard per donation without unlocking a building", () => bridge.Execute(Contraband).Status == Applied &&
-        grants.Picks == 1 && GameMB.GameContentService.Known.Count == 1);
-    Check("wildcards stack up to remaining choices", () => bridge.Execute(Contraband).Status == Applied && grants.Picks == 2 &&
-        bridge.Execute(Contraband).Status == NoTarget && grants.Picks == 2);
+    Check("removal interruption: " + fault, () =>
+    {
+        var owner = GameMB.StateService;
+        int calls = 0;
+        var original = buildings[1] = new();
+        var replacement = new Building();
+        original.OnRemove = () =>
+        {
+            calls++;
+            if (fault == "before") throw new Exception("before unregister");
+            buildings.Remove(1);
+            if (fault == "after") throw new Exception("after unregister");
+            if (fault == "replace") buildings[1] = replacement;
+            if (fault == "registry") GameMB.BuildingsService.Buildings = new();
+            if (fault == "owner") GameMB.StateService = new();
+        };
+        try
+        {
+            var count = BuildingCreator.Calls;
+            var result = bridge.Execute(DestroyBuilding);
+            if (calls != 1 || count != BuildingCreator.Calls || replacement.Destroyed) return false;
+            if (fault == "before") return result.Status == Failed && !GameNotifications.Publish(DestroyBuilding, result, "guest");
+            return result.Status == Partial && result.Subject == "Хижина" && result.Broadcaster == null &&
+                GameNotifications.Publish(DestroyBuilding, result, "guest") && news.News == "guest разрушил здание";
+        }
+        finally
+        {
+            GameMB.StateService = owner;
+            GameMB.BuildingsService.Buildings = buildings;
+            buildings.Clear();
+        }
+    });
 }
+Complete("Buildings");
+GameMB.ReputationService = new();
+BlueprintTests.Run(bridge, Check);
+Complete("Blueprints");
 Serviceable.Settings = new();
 {
     var state = GameMB.StateService.Cornerstones;
@@ -397,6 +446,33 @@ Serviceable.Settings = new();
         Check("cornerstone roll " + roll, () => Draw(roll, expected));
     }
     Check("one change per offer; no immediate perk", () => GameMB.CornerstonesService.Changes == 4 && state.activeCornerstones.Count == 0);
+    foreach (var fault in new[] { "subscriber", "replace", "owner" })
+    {
+        Check("cornerstone interruption: " + fault, () =>
+        {
+            var service = GameMB.CornerstonesService;
+            var owner = GameMB.StateService;
+            var changes = service.Changes;
+            picks.Clear();
+            service.OnChanged = () =>
+            {
+                if (fault == "owner") GameMB.StateService = new();
+                if (fault == "replace") picks[0] = new() { options = [basic.Name] };
+                if (fault == "subscriber") throw new Exception("subscriber fault");
+            };
+            try
+            {
+                var result = bridge.Execute(RandomCornerstone);
+                if (service.Changes != changes + 1 || picks.Count != 1 || state.activeCornerstones.Count != 0) return false;
+                if (fault == "replace") return result.Status == Failed && !CornerstoneActions.IsDonation(picks[0]);
+                if (fault == "owner") return result.Status == Partial && GameMB.StateService.Cornerstones.currentPicks.Count == 0;
+                return result.Status == Partial && CornerstoneActions.IsDonation(picks[0]) && result.Failure.Contains("subscriber fault") &&
+                    GameNotifications.Publish(RandomCornerstone, result, "guest") && news.News == "guest предложил краеугольный камень" &&
+                    news.Tooltip == "basic. Предложение добавлено, но обновление списка не подтверждено.";
+            }
+            finally { service.OnChanged = null; GameMB.StateService = owner; }
+        });
+    }
     picks.Clear();
     var ordinary = new RewardPickState { options = [basic.Name, legend.Name] };
     picks.Add(ordinary);
@@ -468,6 +544,7 @@ Serviceable.Settings = new();
     Check("no stone after game end", () => bridge.Execute(RandomCornerstone).Status == Unavailable);
     GameMB.ReputationService.Finished = false;
 }
+Complete("Cornerstones");
 int creations = BuildingCreator.Calls;
 Check("missing flower effect", () => SpawnActions.BloodFlower().Status == Unavailable);
 var effect = Serviceable.Settings.RelicEffects["Spawn Blood Flower Near Hearth"] = new();
@@ -564,6 +641,7 @@ Check("cache news targets the created cache", () => ReferenceEquals(news.Broadca
     GameMB.BuildingsService.Hearths.Clear();
 }
 villagers.Villagers.Clear();
+Complete("Spawn");
 var worker = villagers.Villagers[1] = new() { Assigned = true };
 villagers.Villagers[2] = new() { Assigned = true };
 villagers.Villagers[3] = new();
@@ -582,6 +660,35 @@ Check("repeat riot has no target", () => quiet.Status == NoTarget && villagers.R
     GameNotifications.Publish(Riot, quiet, "Иван") && news.Tooltip == "Нет жителей, назначенных на рабочие места.");
 worker.Assigned = true;
 Check("riot allows reassignment", () => bridge.Execute(Riot).Status == Applied && villagers.Releases == 3);
+foreach (var fault in new[] { "before", "second", "after", "owner", "replace" })
+{
+    Check("riot interruption: " + fault, () =>
+    {
+        var service = GameMB.VillagersService = new();
+        var firstWorker = service.Villagers[1] = new() { Assigned = true };
+        var secondWorker = service.Villagers[2] = new() { Assigned = true };
+        service.BeforeRelease = () =>
+        {
+            if (fault == "before" || fault == "second" && service.Releases == 1) throw new Exception("release fault");
+        };
+        service.AfterRelease = () =>
+        {
+            if (fault == "after") throw new Exception("release fault");
+            if (fault == "owner") GameMB.VillagersService = new();
+            if (fault == "replace") service.Villagers[2] = new() { Assigned = true };
+        };
+        try
+        {
+            var result = bridge.Execute(Riot);
+            if (fault == "before") return result.Status == Failed && firstWorker.Assigned && service.Releases == 0;
+            return result.Status == Partial && service.Releases == 1 && !firstWorker.Assigned && secondWorker.Assigned &&
+                service.Villagers[2].Assigned && GameNotifications.Publish(Riot, result, "guest") &&
+                news.News == "guest устроил бунт" && news.Tooltip == "Освобождено рабочих мест: 1. Бунт прерван.";
+        }
+        finally { GameMB.VillagersService = villagers; }
+    });
+}
+Complete("Riot");
 var map = GameMB.MapService = new();
 var deposits = GameMB.StateService.World.ore;
 var rolls = UnityEngine.Random.Rolls;
@@ -689,5 +796,6 @@ Serviceable.Settings.effects = [new() { ore = new() { Name = "Coal Ore", display
     Serviceable.Settings.effects = [];
     Check("no native ore effects", () => bridge.Execute(mine).Status == Unavailable);
 }
+Complete("Ore");
 Console.WriteLine($"{total - failures}/{total} passed");
 return failures;

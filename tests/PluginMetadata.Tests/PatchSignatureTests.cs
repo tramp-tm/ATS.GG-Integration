@@ -19,6 +19,13 @@ internal static class PatchSignatureTests
         var provider = new TypeNames();
         var targets = new[]
         {
+            (Type: "Eremite.Controller.Effects.HookedEffectsController", Method: "PrepareState", Patch: "PreserveTemporaryExtension"),
+            (Type: "Eremite.Characters.ActorBrain", Method: "SetUpBehaviour", Patch: "RestoreStrikeTask"),
+            (Type: "Eremite.View.HUD.EffectSlot", Method: "SetUpFrame", Patch: "SetTemporaryFrame"),
+            (Type: "Eremite.Services.EffectsService", Method: "GetActorSpeed", Patch: "GiantsSpeed"),
+            (Type: "Eremite.Services.EffectsService", Method: "GetActorCapacity", Patch: "GiantsCapacity"),
+            (Type: "Eremite.Services.EffectsService", Method: "GetProductionRate", Patch: "GiantsProduction"),
+            (Type: "Eremite.Services.GameServices", Method: "CreateServices", Patch: "RegisterTemporaryEffects"),
             (Type: "Eremite.Controller.GameController", Method: "StartGame", Patch: "HookEveryGameStart"),
             (Type: "Eremite.Controller.GameController", Method: "OnDestroy", Patch: "HookEveryGameStop"),
             (Type: "Eremite.View.HUD.RewardPickPopup", Method: "Rebuild", Patch: "RestoreCornerstoneControls"),
@@ -48,22 +55,37 @@ internal static class PatchSignatureTests
             var original = methods.Single();
             var signature = original.DecodeSignature(provider, null);
             Console.WriteLine("TARGET: " + signature.ReturnType + " " + target.Type + "." + target.Method + "(" + string.Join(", ", signature.ParameterTypes) + ")");
+            const string actor = "Eremite.Characters.Actor";
+            var (result, args) = target.Method switch
+            {
+                "PrepareState" => ("Void", new[] { "Eremite.Model.Effects.HookedEffectState", "Eremite.Model.Effects.HookedEffectModel" }),
+                "GetActorSpeed" => ("Single", new[] { actor, "Boolean", "Single" }),
+                "GetActorCapacity" => ("Int32", new[] { actor }),
+                "GetProductionRate" => ("Single", new[] { "Eremite.Buildings.Building", actor, "Eremite.Buildings.RecipeModel" }),
+                _ => ("Void", Array.Empty<string>())
+            };
             Require((original.Attributes & MethodAttributes.Static) == 0 && signature.GenericParameterCount == 0
-                && signature.ParameterTypes.IsEmpty && signature.ReturnType == "Void",
+                && signature.ParameterTypes.SequenceEqual(args) && signature.ReturnType == result,
                 "Game signature changed: " + target.Method);
             var patch = pluginType.GetMethods().Select(plugin.GetMethodDefinition)
                 .Single(m => plugin.GetString(m.Name) == target.Patch);
             var patchSignature = patch.DecodeSignature(provider, null);
-            var expected = new[] { target.Type };
-            Require((patch.Attributes & MethodAttributes.Static) != 0 && patchSignature.ReturnType == "Void"
+            var prepare = target.Method == "PrepareState";
+            var expected = prepare ? args : args.Length == 0 ? new[] { target.Type } : new[] { target.Type, actor, result + "&" };
+            if (target.Method == "SetUpFrame")
+                expected = new[] { "model", "frame", "disableFrameColoring" }.Select(name => type.GetFields().Select(game.GetFieldDefinition)
+                    .Single(field => game.GetString(field.Name) == name).DecodeSignature(provider, null)).ToArray();
+            Require((patch.Attributes & MethodAttributes.Static) != 0 && patchSignature.ReturnType == (prepare ? "Boolean" : "Void")
                 && patchSignature.GenericParameterCount == 0 && patchSignature.ParameterTypes.SequenceEqual(expected),
                 "Patch signature mismatch: " + target.Patch);
             var parameters = patch.GetParameters().Select(plugin.GetParameter).Where(p => p.SequenceNumber > 0)
                 .OrderBy(p => p.SequenceNumber).Select(p => plugin.GetString(p.Name)).ToArray();
-            Require(parameters.SequenceEqual(new[] { "__instance" }),
+            var names = prepare ? new[] { "__0", "__1" } : args.Length == 0 ? new[] { "__instance" } : new[] { "__instance", "__" + Array.IndexOf(args, actor), "__result" };
+            if (target.Method == "SetUpFrame") names = new[] { "___model", "___frame", "___disableFrameColoring" };
+            Require(parameters.SequenceEqual(names),
                 "Harmony injection names changed: " + target.Patch);
             var attributes = patch.GetCustomAttributes().Select(plugin.GetCustomAttribute).ToArray();
-            var kind = target.Patch is "HookEveryGameStop" or "RestoreCornerstoneControls" ? "HarmonyLib.HarmonyPrefix" : "HarmonyLib.HarmonyPostfix";
+            var kind = prepare || target.Patch is "HookEveryGameStop" or "RestoreCornerstoneControls" ? "HarmonyLib.HarmonyPrefix" : "HarmonyLib.HarmonyPostfix";
             Require(attributes.Select(a => AttributeName(plugin, a)).Where(n => n == "HarmonyLib.HarmonyPrefix" ||
                 n == "HarmonyLib.HarmonyPostfix").SequenceEqual(new[] { kind }), "Unexpected patch type: " + target.Patch);
             var annotation = attributes.Single(a => AttributeName(plugin, a) == "HarmonyLib.HarmonyPatch");

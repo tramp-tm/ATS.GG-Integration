@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using AtS.GGintegration.Events;
 using AtS.GGintegration.GoodGame;
+using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.ws_client;
 
@@ -80,15 +81,15 @@ internal sealed class SessionLog(string channel)
 
     public void Donation(DonationReceived donation, string outcome)
     {
-        var sender = string.IsNullOrWhiteSpace(donation.UserName) ? "Неизвестный" : Plain(donation.UserName!, 36);
+        var sender = string.IsNullOrWhiteSpace(donation.UserName) ? "Неизвестный" : Plain(donation.UserName!, DisplayText.NameLimit);
         var comment = string.IsNullOrWhiteSpace(donation.Message) ? "" : " · " + Plain(donation.Message!, 120);
         Write($"Донат {donation.Amount} · {sender} → {outcome}{comment}");
     }
 
     private static string Plain(string text, int limit)
     {
-        if (text.Length > limit) text = text.Substring(0, char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit) + "…";
-        return text.Trim().Replace("<", "‹").Replace(">", "›").Replace("\r", " ").Replace("\n", " ").Replace("\t", " ");
+        return DisplayText.Shorten(text, limit).Replace("<", "‹").Replace(">", "›")
+            .Replace("\r", " ").Replace("\n", " ").Replace("\t", " ");
     }
 
     private void Append(string text)

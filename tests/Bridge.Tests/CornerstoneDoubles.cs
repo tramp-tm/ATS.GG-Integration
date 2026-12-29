@@ -46,5 +46,6 @@ public class StoneServices : UnityEngine.Object
     public bool HasPerk(string name) => Owned.Contains(name);
     public int GetUniqueTwitchId() => ++Id;
     public StoneServices OnPicksChanged => this;
-    public void OnNext(int unit) => Changes++;
+    public System.Action OnChanged;
+    public void OnNext(int unit) { Changes++; OnChanged?.Invoke(); }
 }

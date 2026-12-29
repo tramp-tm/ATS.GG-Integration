@@ -214,7 +214,13 @@ namespace Eremite.Services
         public Dictionary<string, int> Stock = new();
         public int GetAmount(string name) => Stock.GetValueOrDefault(name);
         public void Store(Good good, StorageOperationType type) => Stock[good.Name] = GetAmount(good.Name) + good.Amount;
-        public void Remove(Good good, StorageOperationType type) => Stock[good.Name] -= good.Amount;
+        public Action<Good> BeforeRemove, AfterRemove;
+        public void Remove(Good good, StorageOperationType type)
+        {
+            BeforeRemove?.Invoke(good);
+            Stock[good.Name] -= good.Amount;
+            AfterRemove?.Invoke(good);
+        }
     }
     public static class GameService { public static StorageService StorageService = new(); }
     public static class Serviceable
@@ -240,12 +246,15 @@ namespace Eremite.Services
         public Dictionary<int, Building> Buildings = new();
         public Dictionary<int, Villager> Villagers = new();
         public int Releases;
+        public Action BeforeRelease, AfterRelease;
         public void ReleaseFromProfession(Villager villager, bool manual)
         {
             if (!manual || villager == null || !villager.state.isAlive || !villager.Assigned || villager.IsBoundToWorkplace)
                 throw new InvalidOperationException("invalid release");
+            BeforeRelease?.Invoke();
             villager.Assigned = false;
             Releases++;
+            AfterRelease?.Invoke();
         }
         public RaceModel[] Races = [new()];
         public Villager Spawned = new();

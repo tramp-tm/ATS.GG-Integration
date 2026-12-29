@@ -2,23 +2,25 @@ using System;
 using System.Collections.Generic;
 using AtS.GGintegration.Game;
 using AtS.GGintegration.Interaction;
+using Eremite.Controller;
 
 namespace AtS.GGintegration.ws_client;
 
-internal sealed class DonatController(SessionLog log)
+internal sealed class DonatController(SessionLog log, GameBridge bridge)
 {
-    private readonly GameBridge _bridge = new();
     private readonly Dictionary<(GameAction Action, string Stage), (Type? Type, string Message)> _failures = new();
 
     public void Execute(GameCommand command)
     {
         var action = command.Action;
+        var owner = GameController.Instance;
+        var state = owner?.GameServices?.StateService;
         const string execution = "execution";
         const string notification = "notification";
         ActionResult result;
         try
         {
-            result = _bridge.Execute(action);
+            result = bridge.Execute(action);
         }
         catch (Exception ex)
         {
@@ -45,7 +47,9 @@ internal sealed class DonatController(SessionLog log)
 
         try
         {
-            if (GameNotifications.Publish(action, result, command.UserName))
+            if (owner == null || !ReferenceEquals(owner, GameController.Instance) || !ReferenceEquals(state, owner.GameServices?.StateService))
+                Report(action, notification, "Settlement changed during execution");
+            else if (GameNotifications.Publish(action, result, command.UserName))
                 _failures.Remove((action, notification));
             else
                 Report(action, notification, "News service unavailable");

@@ -3,10 +3,22 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>annotations</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode>true</RestoreLockedMode>
+    <DefineConstants Condition="$(Configuration) != MockPayments">$(DefineConstants);TEMPORARY_EFFECTS_TEST</DefineConstants>
+    <DefineConstants Condition="$(Configuration) == MockPayments">$(DefineConstants);MOCK_PAYMENTS</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="$(Configuration) == MockPayments">
+    <Compile Remove="Program.cs"/>
+    <Compile Include="../../GoodGame/ChatSocket.cs"/>
+  </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../Game/TemporaryEffects/**/*.cs"/>
+    <EmbeddedResource Include="../../resources/effects/icons/GIANT/GIANT.png" LogicalName="GIANT.png"/>
+    <EmbeddedResource Include="../../resources/effects/icons/STRIKE/STRIKE.png" LogicalName="STRIKE.png"/>
+    <EmbeddedResource Include="../../resources/effects/frame/Frame.png" LogicalName="Frame.png"/>
     <Compile Include="../../UI/*.cs"/>
-    <Compile Include="../../Plugin*.cs;../../ws_client/**/*.cs;../../Game/ActionResult.cs"/>
+    <Compile Include="../../Plugin.cs;../../Configuration/PluginConfig.cs;../../Session/*.cs;../../Game/ActionResult.cs"/>
     <Compile Include="../../Game/GameNotifications.cs;../../Game/DonationCatalog.cs"/>
     <Compile Include="../../Events/**/*.cs;../../Interaction/**/*.cs;../../Shared/**/*.cs"/>
     <Compile Include="../../GoodGame/**/*.cs" Exclude="../../GoodGame/ChatSocket.cs"/>

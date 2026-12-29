@@ -2,7 +2,7 @@ using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.Game;
 
-internal sealed class GameBridge
+internal sealed class GameBridge(TemporaryCommands effects)
 {
-    public ActionResult Execute(GameAction action) => DonationCatalog.Get(action).Execute();
+    public ActionResult Execute(GameAction action) => DonationCatalog.Get(action).Execute(effects);
 }

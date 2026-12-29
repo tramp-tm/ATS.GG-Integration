@@ -38,14 +38,35 @@ internal static class VillagerActions
             return ActionResult.Unavailable;
 
         int released = 0;
+        var registry = villagers.Villagers;
+        var owner = GameMB.StateService;
+        bool Current() => ReferenceEquals(owner, GameMB.StateService) && ReferenceEquals(villagers, GameMB.VillagersService) &&
+            ReferenceEquals(registry, villagers.Villagers);
+        ActionResult Interrupted(string reason) => released == 0 ? ActionResult.Failed(reason) :
+            ActionResult.Partial(reason, $"Освобождено рабочих мест: {released}");
         // Snapshot before callbacks; use the same release path as the worker slot in the game UI.
-        foreach (var villager in villagers.Villagers.Values.ToArray())
+        try
         {
-            if (villager == null || villager.state == null || !villager.state.isAlive ||
-                villager.IsBoundToWorkplace || !villager.HasWorkplace()) continue;
-            villagers.ReleaseFromProfession(villager, manual: true);
-            released++;
+            foreach (var entry in registry.ToArray())
+            {
+                var villager = entry.Value;
+                if (!registry.TryGetValue(entry.Key, out var current) || !ReferenceEquals(current, villager))
+                    return Interrupted("Villager replaced during riot");
+                if (villager == null || villager.state == null || !villager.state.isAlive ||
+                    villager.IsBoundToWorkplace || !villager.HasWorkplace()) continue;
+                try { villagers.ReleaseFromProfession(villager, manual: true); }
+                catch
+                {
+                    // WorkerUnassigned can fire before ChangeProfession updates workId.
+                    if (Current() && registry.TryGetValue(entry.Key, out current) && ReferenceEquals(current, villager) &&
+                        villager != null && villager.state != null && !villager.HasWorkplace()) released++;
+                    throw;
+                }
+                released++;
+                if (!Current()) return Interrupted("Villager registry changed during riot");
+            }
         }
+        catch (System.Exception ex) { return Interrupted(ex.ToString()); }
         return released == 0 ? ActionResult.NoTarget : ActionResult.Applied($"Освобождено рабочих мест: {released}");
     }
 

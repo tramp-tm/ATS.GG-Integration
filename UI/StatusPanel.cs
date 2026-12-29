@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AtS.GGintegration.ws_client;
 using UnityEngine;
 
@@ -11,6 +12,18 @@ internal sealed class StatusPanel(PluginConfig settings)
     private bool _visible;
     private bool _prices;
     private KeyCode _held;
+#if TEMPORARY_EFFECTS_TEST
+    public Action<TemporaryProbe>? RequestProbe { get; set; }
+    public Action<string>? RequestNative { get; set; }
+    public Func<string, string>? NativeLabel { get; set; }
+    private string[]? _labels;
+    private bool _native;
+    private Vector2 _nativeScroll;
+    private GUIStyle? _effectButton;
+    private static readonly (int Number, Game.TemporaryEffectDefinition Definition)[] Batch = TemporaryDefinitions.Catalog.Entries
+        .Where(e => e.Definition.CanStart && e is NativeModifier.CatalogEntry or PeriodicEntry or MixedEntry)
+        .Select(e => (e switch { PeriodicEntry p => p.Number, MixedEntry m => m.Number, _ => ((NativeModifier.CatalogEntry)e).Number }, e.Definition)).ToArray();
+#endif
 
     public void Reset()
     {
@@ -18,6 +31,14 @@ internal sealed class StatusPanel(PluginConfig settings)
         _prices = false;
         _scroll = Vector2.zero;
         _measured = null;
+#if TEMPORARY_EFFECTS_TEST
+        RequestProbe = null;
+        RequestNative = null;
+        NativeLabel = null;
+        _labels = null;
+        _native = false;
+        _nativeScroll = Vector2.zero;
+#endif
         ReleaseKey();
     }
 
@@ -48,6 +69,17 @@ internal sealed class StatusPanel(PluginConfig settings)
 
     private void Contents(DonatClient? client, SessionLog? log, string execution)
     {
+        if (Event.current.type == EventType.Repaint)
+        {
+            var tint = GUI.color;
+            try
+            {
+                GUI.color = new Color(0.07f, 0.08f, 0.10f, 0.97f);
+                GUI.DrawTexture(new Rect(2, 22, _window.width - 4, _window.height - 24), Texture2D.whiteTexture);
+            }
+            finally { GUI.color = tint; }
+        }
+
         var width = _window.width - 24;
         var view = log?.Read();
         var status = !settings.Enabled ? "Выключено" : settings.Channel == null ? "Укажите числовой ChannelId" :
@@ -70,19 +102,56 @@ internal sealed class StatusPanel(PluginConfig settings)
             settings.Enabled = !settings.Enabled;
 
         var lines = _prices ? settings.PriceLines : view?.Lines ?? Array.Empty<string>();
+#if TEMPORARY_EFFECTS_TEST
+        if (GUI.Button(new Rect(12, 138, width, 24), _native ? "Закрыть каталог" : "Каталог A/B/P/M"))
+        {
+            _native = !_native;
+            _labels = null;
+        }
+        if (_native && NativeLabel != null)
+        {
+            _labels ??= Batch.Select(e => $"{e.Number}. {NativeLabel(e.Definition.Id)}").ToArray();
+            _effectButton ??= new GUIStyle(GUI.skin.button) { wordWrap = true };
+            var row = width < 450 ? 92 : 72;
+            var cell = (width - 22) / 3;
+            var header = width < 450 ? 64 : 44;
+            _nativeScroll = GUI.BeginScrollView(new Rect(12, LinesTop, width, _window.height - LinesTop - 12),
+                _nativeScroll, new Rect(0, 0, width - 22, 2 * header + Batch.Length * row));
+            GUI.enabled = enabled && RequestProbe != null;
+            if (GUI.Button(new Rect(0, 0, cell - 2, header - 2), $"Великаны ({Game.GiantsV1.Seconds} с)", _effectButton)) RequestProbe?.Invoke(TemporaryProbe.Giants);
+            if (GUI.Button(new Rect(cell, 0, cell - 2, header - 2), NativeLabel("ProductionBoost"), _effectButton)) RequestProbe?.Invoke(TemporaryProbe.ProductionBoost);
+            if (GUI.Button(new Rect(2 * cell, 0, cell, header - 2), NativeLabel("ProductionSlowdown"), _effectButton)) RequestProbe?.Invoke(TemporaryProbe.ProductionSlowdown);
+            if (GUI.Button(new Rect(0, header, cell - 2, header - 2), NativeLabel("StrikeDuty"), _effectButton)) RequestProbe?.Invoke(TemporaryProbe.NextStrikeDuty);
+            if (GUI.Button(new Rect(cell, header, cell - 2, header - 2), NativeLabel("Strike"), _effectButton)) RequestProbe?.Invoke(TemporaryProbe.Strike);
+            if (GUI.Button(new Rect(2 * cell, header, cell, header - 2), "Снять забастовку", _effectButton)) RequestProbe?.Invoke(TemporaryProbe.StopStrike);
+            GUI.enabled = enabled && RequestNative != null;
+            for (var i = 0; i < Batch.Length; i++)
+                if (GUI.Button(new Rect(0, 2 * header + i * row, width - 22, row - 2), _labels[i], _effectButton))
+                    RequestNative?.Invoke(Batch[i].Definition.Id);
+            GUI.EndScrollView();
+            GUI.enabled = enabled;
+            GUI.DragWindow(new Rect(0, 0, _window.width, 22));
+            return;
+        }
+#else
         GUI.Label(new Rect(12, 140, width, 22), _prices ? "Цены и действия" : "Журнал · новые записи сверху");
+#endif
         if (lines.Length == 0)
-            GUI.Label(new Rect(12, 166, width, 24), _prices ? "Нет активных цен" : "Нет событий");
+            GUI.Label(new Rect(12, LinesTop, width, 24), _prices ? "Нет активных цен" : "Нет событий");
         else DrawLines(lines, width);
         GUI.DragWindow(new Rect(0, 0, _window.width, 22));
     }
 
     private void Select(bool prices)
     {
+#if TEMPORARY_EFFECTS_TEST
+        _native = false;
+#endif
         _prices = prices;
         _scroll = Vector2.zero;
     }
 
+    private const int LinesTop = 166;
     private float[] _heights = [];
     private WeakReference<string[]>? _measured;
     private float _measuredWidth;
@@ -106,7 +175,7 @@ internal sealed class StatusPanel(PluginConfig settings)
             _measured = new WeakReference<string[]>(lines);
             _measuredWidth = textWidth;
         }
-        _scroll = GUI.BeginScrollView(new Rect(12, 166, width, _window.height - 178), _scroll,
+        _scroll = GUI.BeginScrollView(new Rect(12, LinesTop, width, _window.height - LinesTop - 12), _scroll,
             new Rect(0, 0, textWidth, _totalHeight));
         var y = 0f;
         for (var i = 0; i < lines.Length; i++)

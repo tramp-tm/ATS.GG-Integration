@@ -31,7 +31,8 @@ internal static class CornerstoneActions
     public static ActionResult Offer()
     {
         if (GameMB.ReputationService?.IsGameFinished() != false) return ActionResult.Unavailable;
-        var state = GameMB.StateService?.Cornerstones;
+        var owner = GameMB.StateService;
+        var state = owner?.Cornerstones;
         var service = GameMB.CornerstonesService;
         var calendar = GameMB.CalendarService;
         var biome = GameMB.Biome;
@@ -60,9 +61,18 @@ internal static class CornerstoneActions
             options = [stone.Name]
         };
         Offers.Add(pick, new object());
-        state.currentPicks.Add(pick);
-        service.OnPicksChanged.OnNext(default);
-        return result;
+        var picks = state.currentPicks;
+        picks.Add(pick);
+        string? failure = null;
+        try { service.OnPicksChanged.OnNext(default); }
+        catch (System.Exception ex) { failure = ex.ToString(); }
+        // An identical option on a replacement pick is not our offer.
+        if (!ReferenceEquals(picks, state.currentPicks) || !picks.Any(item => ReferenceEquals(item, pick)))
+            return ActionResult.Failed(failure ?? "Cornerstone offer no longer present");
+        if (!ReferenceEquals(owner, GameMB.StateService) || !ReferenceEquals(state, owner.Cornerstones) ||
+            !ReferenceEquals(service, GameMB.CornerstonesService))
+            failure ??= "Cornerstone owner changed during notification";
+        return failure == null ? result : ActionResult.Partial(failure, result.Subject);
     }
 
     private static HashSet<string> Exclusions(Settings settings, HashSet<string> pending, List<string> active)

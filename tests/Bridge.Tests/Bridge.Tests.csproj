@@ -5,6 +5,11 @@
         <OutputType>Exe</OutputType>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Include="../../Game/**/*.cs;../../Interaction/GameCommand.cs;../../Events/DonationReceived.cs" />
+        <Compile Include="../../Game/*.cs;../../Game/Actions/*.cs;../../Interaction/GameCommand.cs;../../Events/DonationReceived.cs"
+                 Exclude="../../Game/StrikeWorker.cs;../../Game/StrikeTask.cs" />
+        <!-- Bridge uses doubles, not the Unity timer, registration or impact adapters. -->
+        <Compile Include="../../Game/TemporaryEffects/Catalog/GiantsV1.cs;../../Game/TemporaryEffects/Catalog/TemporaryEffectDefinition.cs" />
+        <Compile Include="../../Game/TemporaryEffects/Catalog/TemporaryEffectCatalog.cs;../../Game/TemporaryEffects/Catalog/TemporaryEffectSelection.cs" />
+        <Compile Include="../../Game/TemporaryEffects/Runtime/TemporaryEffects.cs" />
     </ItemGroup>
 </Project>

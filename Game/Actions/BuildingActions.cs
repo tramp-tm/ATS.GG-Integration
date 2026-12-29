@@ -8,7 +8,9 @@ internal static class BuildingActions
 {
     public static ActionResult DestroyRoads()
     {
-        var roads = GameMB.BuildingsService?.Roads;
+        var owner = GameMB.StateService;
+        var service = GameMB.BuildingsService;
+        var roads = service?.Roads;
         if (roads == null) return ActionResult.Unavailable;
         // A removal callback can delete or replace another road in the registry.
         var snapshot = roads.Where(entry => entry.Value != null).ToList();
@@ -20,6 +22,12 @@ internal static class BuildingActions
             {
                 if (entry.Value == null || !roads.TryGetValue(entry.Key, out var road) || road != entry.Value) continue;
                 road.Remove(false);
+                if (!ReferenceEquals(owner, GameMB.StateService) || !ReferenceEquals(service, GameMB.BuildingsService) ||
+                    !ReferenceEquals(roads, service.Roads))
+                {
+                    failure = "Road registry changed during removal";
+                    break;
+                }
             }
         }
         catch (System.Exception ex) { failure = ex.ToString(); }
@@ -31,15 +39,22 @@ internal static class BuildingActions
 
     public static ActionResult RuinBuilding()
     {
-        var registry = GameMB.BuildingsService?.Buildings;
+        var owner = GameMB.StateService;
+        var service = GameMB.BuildingsService;
+        var registry = service?.Buildings;
         if (registry == null) return ActionResult.Unavailable;
-        var candidates = registry.Values.Where(b => b != null && b.BuildingModel != null &&
-            b.BuildingState != null && b.BuildingModel.canBeRuined && b.BuildingModel.ruin != null &&
-            b.IsFinished() && b.CanBeDestroyedByRandomEffects()).ToList();
+        var candidates = registry.Where(entry =>
+        {
+            var b = entry.Value;
+            return b != null && b.BuildingModel != null &&
+                b.BuildingState != null && b.BuildingModel.canBeRuined && b.BuildingModel.ruin != null &&
+                b.IsFinished() && b.CanBeDestroyedByRandomEffects();
+        }).ToList();
         if (candidates.Count == 0) return ActionResult.NoTarget;
 
         // Mirror BuildingDestructionController.Ruin, but never read a removed object.
-        var building = candidates.RandomElement();
+        var target = candidates.RandomElement();
+        var building = target.Value;
         var ruin = building.BuildingModel.ruin;
         var name = building.BuildingModel.displayName?.Text;
         var icon = building.BuildingModel.icon;
@@ -47,9 +62,19 @@ internal static class BuildingActions
         var rotation = building.BuildingState.rotation;
         var mirror = building.BuildingState.isMirrored;
         var creator = new BuildingCreator();
-        building.Remove(false);
+        try { building.Remove(false); }
+        catch (System.Exception ex)
+        {
+            // IsRemoved is set before unregistering. Only the original registry confirms removal.
+            return registry.TryGetValue(target.Key, out var current) && ReferenceEquals(current, building)
+                ? ActionResult.Failed(ex.ToString()) : ActionResult.Partial(ex.ToString(), name, icon);
+        }
         try
         {
+            if (!ReferenceEquals(owner, GameMB.StateService) || !ReferenceEquals(service, GameMB.BuildingsService) ||
+                !ReferenceEquals(registry, service.Buildings) ||
+                registry.TryGetValue(target.Key, out var current) && !ReferenceEquals(current, building))
+                return ActionResult.Partial("Building registry changed during removal", name, icon);
             var created = ruin == null ? null : creator.CreateCompletedBuilding(ruin, field, rotation, mirror);
             return created == null
                 ? ActionResult.Partial("Building removed but ruin creation failed", name, icon)
