@@ -1,0 +1,217 @@
+<Project DefaultTargets="Verify" InitialTargets="_ValidateTimeout" TreatAsLocalProperty="Work;PluginAssets;TimerDir;DeployToGame;Flags;Required">
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <DeployToGame>false</DeployToGame>
+    <Work>$([System.IO.Path]::GetTempPath())ats-verify-$([System.Guid]::NewGuid())</Work>
+    <Plugin>../AtS.GGintegration.csproj</Plugin>
+    <PluginConfiguration>Debug</PluginConfiguration>
+    <PluginConfiguration Condition="'$(ReleaseDestination)' != ''">Release</PluginConfiguration>
+    <!-- A transient PDB path changes the DLL hash between isolated release runs. -->
+    <ReleaseFlags Condition="'$(PluginConfiguration)' == 'Release'">-p:DebugType=None -p:DebugSymbols=false</ReleaseFlags>
+    <Dll>ATS.GG-Integration.dll</Dll>
+    <Core>$(BepInExPath)/core</Core>
+    <ChildTimeoutMs Condition="'$(ChildTimeoutMs)' == ''">120000</ChildTimeoutMs>
+    <PluginAssets>$(Work)/nuget/</PluginAssets>
+    <PreparedAssets Condition="'$(PreparedAssets)' == ''">../obj</PreparedAssets>
+    <Flags>-c Debug -p:DeployToGame=false</Flags>
+    <Flags Condition="'$(NoRestore)' == 'true'">$(Flags) --no-restore</Flags>
+    <RunList>_Compile;Protocol;Network;Interaction;Session;Bridge;_Metadata;_Mono</RunList>
+    <Required>Build;Protocol;Network;Interaction;Session;Bridge;Metadata;Mono</Required>
+  </PropertyGroup>
+
+  <Target Name="_ValidateTimeout">
+    <Error Condition="$(ChildTimeoutMs) &lt;= 0" Text="ChildTimeoutMs must be positive." />
+  </Target>
+
+  <!-- Prepare assets for NoRestore. The plugin and Session enforce their own lock files. -->
+  <Target Name="Restore">
+    <ItemGroup>
+      <RestoreProject Include="$(Plugin);Protocol.Tests;Network.Tests;Interaction.Tests;Session.Tests;Bridge.Tests;PluginMetadata.Tests" />
+    </ItemGroup>
+    <Exec Command="dotnet restore &quot;%(RestoreProject.Identity)&quot; --configfile ../NuGet.Config -p:DeployToGame=false" Timeout="$(ChildTimeoutMs)" />
+  </Target>
+
+  <!-- Public targets are also callable independently. The final inventory is independent of the dependency list. -->
+  <Target Name="Verify">
+    <CallTarget Targets="_All" />
+    <CallTarget Targets="_Clean" />
+    <OnError ExecuteTargets="_Clean" />
+  </Target>
+  <Target Name="_All" DependsOnTargets="$(RunList)">
+    <Error Condition="'@(Done)' != '$(Required)'" Text="Expected $(Required); executed @(Done)" />
+    <Message Importance="high" Text="Verified: @(Done, ', '). No Unity player, deployment or live GoodGame." />
+  </Target>
+
+  <Target Name="_Clean">
+    <RemoveDir Directories="$(Work)" />
+  </Target>
+
+  <!-- Snapshot inputs, not Git HEAD: local edits and the pinned compatibility corpus are required. -->
+  <Target Name="Release">
+    <Error Condition="'$(NoRestore)' == 'true'" Text="Release requires a clean restore." />
+    <ItemGroup>
+      <Source Include="../*.cs;../Configuration/**/*.cs;../Events/**/*.cs;../Game/**/*.cs;../GoodGame/**/*.cs;../Interaction/**/*.cs;../Session/**/*.cs;../Shared/**/*.cs;../UI/**/*.cs" />
+      <Source Include="$(Plugin);../Directory.Build.props;../Directory.Build.targets;../global.json;../NuGet.Config;../packages.lock.json;../manifest.json;../resources/effects/**/*.png" />
+      <Source Include="Verify.proj;*.Tests/*.csproj;*.Tests/*.cs;Session.Tests/packages.lock.json;TemporaryTimer.Mono/*.cs;TemporaryTimer.Mono/Timer.targets;Fixtures/Compatibility/history.zip;Fixtures/Compatibility/models.tsv" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Source)" DestinationFiles="@(Source->'$(Work)/src/tests/%(Identity)')" />
+    <Exec WorkingDirectory="$(Work)/src/tests" Timeout="$([MSBuild]::Multiply($(ChildTimeoutMs), 20))"
+          EnvironmentVariables="GameManagedPath=$(GameManagedPath);BepInExPath=$(BepInExPath);AtsApi=$(AtsApi)"
+          Command="dotnet msbuild Verify.proj -t:_Release -p:DeployToGame=false -p:ChildTimeoutMs=$(ChildTimeoutMs) -p:ReleaseDestination=&quot;$(MSBuildProjectDirectory)/../bin/verified/$([System.Guid]::NewGuid())&quot;" />
+    <RemoveDir Directories="$(Work)" />
+    <OnError ExecuteTargets="_Clean" />
+  </Target>
+
+  <Target Name="_Release">
+    <CallTarget Targets="_Package" />
+    <CallTarget Targets="_Clean" />
+    <OnError ExecuteTargets="_Clean" />
+  </Target>
+
+  <Target Name="_Package" DependsOnTargets="_All">
+    <Error Condition="'$(PluginConfiguration)' != 'Release' or '$(ReleaseDestination)' == ''" Text="Use -t:Release" />
+    <PropertyGroup>
+      <Verifier>dotnet PluginMetadata.Tests/bin/Debug/net8.0/PluginMetadata.Tests.dll</Verifier>
+      <ApiMode>off</ApiMode>
+      <ApiMode Condition="'$(AtsApi)' != ''">on</ApiMode>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Negative" Properties="Mode=Negative;Folder=$(Work)">
+      <Output TaskParameter="TargetOutputs" ItemName="NegativeDone" />
+    </MSBuild>
+    <Error Condition="'@(NegativeDone)' != 'Negative'" Text="Missing release rejection tests" />
+    <Exec Timeout="$(ChildTimeoutMs)" Command="$(Verifier) package &quot;$(Work)/normal/$(Dll)&quot; .. &quot;$(ReleaseDestination)&quot; &quot;@(Done);@(NegativeDone);Package&quot; $(ApiMode)" />
+    <Error Condition="!Exists('$(ReleaseDestination)/verification.txt') or !Exists('$(ReleaseDestination)/SHA256SUMS')" Text="No verified release report" />
+  </Target>
+
+  <!-- Keep the SDK default obj exclusion. Redirect NuGet and compiler outputs separately. -->
+  <Target Name="_Compile">
+    <ItemGroup Condition="'$(NoRestore)' == 'true'">
+      <Asset Include="$(PreparedAssets)/project.assets.json;$(PreparedAssets)/AtS.GGintegration.csproj.nuget.g.props;$(PreparedAssets)/AtS.GGintegration.csproj.nuget.g.targets" />
+    </ItemGroup>
+    <Error Condition="'$(NoRestore)' == 'true' and !Exists('%(Asset.Identity)')" Text="Missing %(Asset.Identity). Run dotnet msbuild tests/Verify.proj -t:Restore first." />
+    <Copy Condition="'$(NoRestore)' == 'true'" SourceFiles="@(Asset)" DestinationFolder="$(PluginAssets)" />
+    <Exec Condition="'$(NoRestore)' != 'true'" Timeout="$(ChildTimeoutMs)"
+          Command="dotnet restore $(Plugin) --locked-mode --configfile ../NuGet.Config -p:DeployToGame=false -p:MSBuildProjectExtensionsPath=&quot;$(PluginAssets)&quot;" />
+    <ItemGroup>
+      <Variant Include="test" TestPanel="true" />
+      <Variant Include="normal" TestPanel="false" />
+    </ItemGroup>
+    <Exec Timeout="$(ChildTimeoutMs)"
+          Command="dotnet build $(Plugin) -c $(PluginConfiguration) $(ReleaseFlags) --no-restore -p:DeployToGame=false -p:TemporaryEffectsTest=%(Variant.TestPanel) -p:MSBuildProjectExtensionsPath=&quot;$(PluginAssets)&quot; -p:IntermediateOutputPath=&quot;$(Work)/obj/%(Variant.Identity)/&quot; -o &quot;$(Work)/%(Variant.Identity)&quot;" />
+    <Error Condition="!Exists('$(Work)/test/$(Dll)') or !Exists('$(Work)/normal/$(Dll)')" Text="Missing plugin build" />
+    <ItemGroup><Done Include="Build" /></ItemGroup>
+    <OnError ExecuteTargets="_Clean" />
+  </Target>
+
+  <Target Name="Build">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Standalone" Properties="Plan=_Compile" />
+  </Target>
+  <Target Name="Metadata">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Standalone" Properties="Plan=_Metadata" />
+  </Target>
+  <Target Name="Mono">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Standalone" Properties="Plan=_Mono" />
+  </Target>
+  <Target Name="_Standalone">
+    <CallTarget Targets="$(Plan)" />
+    <CallTarget Targets="_Clean" />
+    <OnError ExecuteTargets="_Clean" />
+  </Target>
+
+  <!-- Each group runs in its own MSBuild scope so that output from a previous check cannot mask an empty run. -->
+  <Target Name="Protocol">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Suite" Properties="Suite=Protocol">
+      <Output TaskParameter="TargetOutputs" ItemName="Done" />
+    </MSBuild>
+  </Target>
+  <Target Name="Network">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Suite" Properties="Suite=Network">
+      <Output TaskParameter="TargetOutputs" ItemName="Done" />
+    </MSBuild>
+  </Target>
+  <Target Name="Interaction">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Suite" Properties="Suite=Interaction">
+      <Output TaskParameter="TargetOutputs" ItemName="Done" />
+    </MSBuild>
+  </Target>
+  <Target Name="Session">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Suite" Properties="Suite=Session">
+      <Output TaskParameter="TargetOutputs" ItemName="Done" />
+    </MSBuild>
+  </Target>
+  <Target Name="Bridge">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Suite" Properties="Suite=Bridge">
+      <Output TaskParameter="TargetOutputs" ItemName="Done" />
+    </MSBuild>
+  </Target>
+  <PropertyGroup>
+    <ProjectFile>$(Suite).Tests/$(Suite).Tests.csproj</ProjectFile>
+    <!-- Each marker follows a nonempty group. Keep the order explicit: fixtures share state. -->
+    <ExpectedGroups Condition="'$(Suite)' == 'Session'">Startup QueueLimits Configuration Sessions PanelSession TemporaryRegistration SavedTimers StrikeSnapshot SavedTargets RepeatPolicy RandomEffects ProductionPair CompositeTimers ProductionTimer GiantTimer GiantsPayment GiantsDebug RandomPayment RandomDebug NativeCatalog MixedCatalog LifecycleFailures</ExpectedGroups>
+    <ExpectedGroups Condition="'$(Suite)' == 'Bridge'">Temporary Routing Storage Villagers Queen Trade News Roads Buildings Blueprints Cornerstones Spawn Riot Ore</ExpectedGroups>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Suite)' != ''">
+    <Check Include="$(Suite)" Command="dotnet run --project $(ProjectFile) $(Flags)" Marker="PASS " />
+  </ItemGroup>
+  <Target Name="_Suite" DependsOnTargets="_RequireProject;_Run" Returns="@(Executed)" />
+  <Target Name="_Negative" DependsOnTargets="_Run" Returns="@(Executed)" />
+  <Target Name="_RequireProject">
+    <Error Condition="!Exists('$(ProjectFile)')" Text="Missing suite: $(ProjectFile)" />
+  </Target>
+
+  <Target Name="_Metadata" DependsOnTargets="_Compile">
+    <!-- Harmony discovery needs the .NET-compatible HarmonyX from the Session build. -->
+    <Exec Condition="'$(Plan)' == '_Metadata'" Command="dotnet build Session.Tests $(Flags)" Timeout="$(ChildTimeoutMs)" />
+    <Exec Command="dotnet build PluginMetadata.Tests $(Flags)" Timeout="$(ChildTimeoutMs)" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Inspect" Properties="Mode=Metadata;Folder=$(Work)/normal" />
+    <ItemGroup><Done Include="Metadata" /></ItemGroup>
+  </Target>
+  <Target Name="_Inspect" DependsOnTargets="_Run">
+    <Error Condition="'@(Executed)' != 'identity;unity-null-types;patch-signatures;harmony-discovery'" Text="Incomplete metadata checks: @(Executed)" />
+  </Target>
+  <PropertyGroup Condition="'$(Mode)' == 'Metadata' or '$(Mode)' == 'Negative'">
+    <Inspect>dotnet PluginMetadata.Tests/bin/Debug/net8.0/PluginMetadata.Tests.dll</Inspect>
+    <Assembly>&quot;$(Folder)/$(Dll)&quot;</Assembly>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Mode)' == 'Negative'">
+    <Check Include="Negative" Command="$(Inspect) negative &quot;$(Folder)/normal/$(Dll)&quot; &quot;$(Folder)/test/$(Dll)&quot; .." Marker="PASS: rejected " />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Mode)' == 'Metadata'">
+    <Check Include="identity" Command="$(Inspect) $(Assembly) .. $(PluginConfiguration)" Marker="PASS: plugin identity" />
+    <Check Include="unity-null-types" Command="$(Inspect) unity-null-types &quot;$(GameManagedPath)&quot;" Marker="PASS:" />
+    <Check Include="patch-signatures" Command="$(Inspect) patch-signatures &quot;$(GameManagedPath)/Assembly-CSharp.dll&quot; $(Assembly)" Marker="PASS:" />
+    <Check Include="harmony-discovery" Command="$(Inspect) harmony-discovery Session.Tests/bin/Debug/net8.0/0Harmony.dll $(Assembly) &quot;$(Core)/BepInEx.dll&quot; &quot;$(GameManagedPath)&quot;" Marker="PASS:" />
+  </ItemGroup>
+
+  <Import Project="TemporaryTimer.Mono/Timer.targets" />
+
+  <Target Name="_Run" Outputs="%(Check.Identity)">
+    <PropertyGroup>
+      <Cwd>$(MSBuildProjectDirectory)</Cwd>
+      <Cwd Condition="'%(Check.Cwd)' != ''">%(Check.Cwd)</Cwd>
+    </PropertyGroup>
+    <Exec Command="%(Check.Command)" WorkingDirectory="$(Cwd)" Timeout="$(ChildTimeoutMs)"
+          ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreStandardErrorWarningFormat="true" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="ChildExit" />
+      <Output TaskParameter="ConsoleOutput" ItemName="Line" />
+    </Exec>
+    <Error Condition="$(ChildExit) != 0" Text="%(Check.Identity) exited with code $(ChildExit). Run with -v:detailed for details." />
+    <PropertyGroup><Marker>%(Check.Marker)</Marker></PropertyGroup>
+    <ItemGroup Condition="'$(ExpectedGroups)' != ''">
+      <GroupLine Include="@(Line)" Condition="$([System.String]::Copy('%(Line.Identity)').StartsWith('GROUP '))" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(ExpectedGroups)' != ''">
+      <ActualGroups>@(GroupLine->Substring(6), ' ')</ActualGroups>
+    </PropertyGroup>
+    <Error Condition="'$(ExpectedGroups)' != '' and '$(ActualGroups)' != '$(ExpectedGroups)'"
+           Text="$(Suite) scenario mismatch. Expected: $(ExpectedGroups). Ran: $(ActualGroups)." />
+    <ItemGroup>
+      <Passed Include="@(Line)" Condition="$([System.String]::Copy('%(Line.Identity)').StartsWith('$(Marker)'))" />
+      <Failed Include="@(Line)" Condition="$([System.String]::Copy('%(Line.Identity)').StartsWith('FAIL'))" />
+    </ItemGroup>
+    <Error Condition="@(Passed->Count()) == 0 or @(Failed->Count()) != 0" Text="%(Check.Identity): missing $(Marker) or failure: @(Failed)" />
+    <Error Condition="'%(Check.Identity)' == 'Negative' and @(Passed->Count()) != 11" Text="Expected 11 rejected fixtures" />
+    <ItemGroup><Executed Include="%(Check.Identity)" /></ItemGroup>
+    <Message Importance="high" Text="%(Check.Identity): @(Passed->Count()) matching results" />
+  </Target>
+</Project>

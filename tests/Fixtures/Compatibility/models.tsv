@@ -1,0 +1,255 @@
+Model	Seconds	Context	Category	Random	Repeat	F8	IconOrDonor	Stat	Targets	Amount	Interval	Children	Launch
+ATS.GG-Integration.BuildingExtraForagersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Forager's Camp	100			retired
+ATS.GG-Integration.BuildingExtraForagersCampVariantsPlus.v1	180	None	Buff	True	Extend	80	Woodcutters Camp +100	BuildingExtra	Forager's Camp|Primitive Forager's Camp	100			current
+ATS.GG-Integration.BuildingExtraHarvesterCampPlus.v1	180	None	Buff	True	Extend	84	Woodcutters Camp +100	BuildingExtra	Harvester Camp	100			current
+ATS.GG-Integration.BuildingExtraHerbalistsCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Herbalist's Camp	100			retired
+ATS.GG-Integration.BuildingExtraHerbalistsCampVariantsPlus.v1	180	None	Buff	True	Extend	86	Woodcutters Camp +100	BuildingExtra	Herbalist's Camp|Primitive Herbalist's Camp	100			current
+ATS.GG-Integration.BuildingExtraPrimitiveForagersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Primitive Forager's Camp	100			retired
+ATS.GG-Integration.BuildingExtraPrimitiveHerbalistsCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Primitive Herbalist's Camp	100			retired
+ATS.GG-Integration.BuildingExtraPrimitiveTrappersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Primitive Trapper's Camp	100			retired
+ATS.GG-Integration.BuildingExtraStonecuttersCampPlus.v1	180	None	Buff	True	Extend	88	Woodcutters Camp +100	BuildingExtra	Stonecutter's Camp	100			current
+ATS.GG-Integration.BuildingExtraTrappersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingExtra	Trapper's Camp	100			retired
+ATS.GG-Integration.BuildingExtraTrappersCampVariantsPlus.v1	180	None	Buff	True	Extend	90	Woodcutters Camp +100	BuildingExtra	Trapper's Camp|Primitive Trapper's Camp	100			current
+ATS.GG-Integration.BuildingExtraWoodcuttersCampPlus.v1	180	None	Buff	True	Extend	92	Woodcutters Camp +100	BuildingExtra	Woodcutters Camp	100			current
+ATS.GG-Integration.BuildingOutputApothecaryPlus.v1	180	None	Buff	True	Extend	65	Woodcutters Camp +100	BuildingOutput	Apothecary	50			current
+ATS.GG-Integration.BuildingOutputBakeryPlus.v1	180	None	Buff	True	Extend	66	Woodcutters Camp +100	BuildingOutput	Bakery	50			current
+ATS.GG-Integration.BuildingOutputBreweryPlus.v1	180	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Brewery	50			retired
+ATS.GG-Integration.BuildingOutputBreweryVariantsPlus.v1	180	None	Buff	True	Extend	68	Woodcutters Camp +100	BuildingOutput	Brewery|Flawless Brewery	50			current
+ATS.GG-Integration.BuildingOutputBrineworksMinus.v1	180	None	Debuff	True	Extend	107	Woodcutters Camp +100	BuildingOutput	Brineworks	-50			current
+ATS.GG-Integration.BuildingOutputBrineworksPlus.v1	180	None	Buff	True	Extend	106	Woodcutters Camp +100	BuildingOutput	Brineworks	50			current
+ATS.GG-Integration.BuildingOutputButcherPlus.v1	180	None	Buff	True	Extend	72	Woodcutters Camp +100	BuildingOutput	Butcher	50			current
+ATS.GG-Integration.BuildingOutputClayPitWorkshopMinus.v1	180	None	Debuff	True	Extend	109	Woodcutters Camp +100	BuildingOutput	Clay Pit Workshop	-50			current
+ATS.GG-Integration.BuildingOutputClayPitWorkshopPlus.v1	180	None	Buff	True	Extend	108	Woodcutters Camp +100	BuildingOutput	Clay Pit Workshop	50			current
+ATS.GG-Integration.BuildingOutputClothierPlus.v1	180	None	Buff	True	Extend	73	Woodcutters Camp +100	BuildingOutput	Clothier	50			current
+ATS.GG-Integration.BuildingOutputCrudeWorkstationPlus.v1	180	None	Buff	True	Extend	74	Woodcutters Camp +100	BuildingOutput	Crude Workstation	50			current
+ATS.GG-Integration.BuildingOutputFlawlessBreweryPlus.v1	180	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Flawless Brewery	50			retired
+ATS.GG-Integration.BuildingOutputForagersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Forager's Camp	50			retired
+ATS.GG-Integration.BuildingOutputForagersCampVariantsPlus.v1	180	None	Buff	True	Extend	79	Woodcutters Camp +100	BuildingOutput	Forager's Camp|Primitive Forager's Camp	50			current
+ATS.GG-Integration.BuildingOutputGreenhouseWorkshopMinus.v1	180	None	Debuff	True	Extend	111	Woodcutters Camp +100	BuildingOutput	Greenhouse Workshop	-50			current
+ATS.GG-Integration.BuildingOutputGreenhouseWorkshopPlus.v1	180	None	Buff	True	Extend	110	Woodcutters Camp +100	BuildingOutput	Greenhouse Workshop	50			current
+ATS.GG-Integration.BuildingOutputGroveMinus.v1	180	None	Debuff	True	Extend	113	Woodcutters Camp +100	BuildingOutput	Grove	-50			current
+ATS.GG-Integration.BuildingOutputGrovePlus.v1	180	None	Buff	True	Extend	112	Woodcutters Camp +100	BuildingOutput	Grove	50			current
+ATS.GG-Integration.BuildingOutputHallowedHerbGardenMinus.v1	120	None	Debuff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Hallowed Herb Garden	-50			retired
+ATS.GG-Integration.BuildingOutputHallowedHerbGardenPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Hallowed Herb Garden	50			retired
+ATS.GG-Integration.BuildingOutputHallowedSmallFarmMinus.v1	120	None	Debuff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Hallowed SmallFarm	-50			retired
+ATS.GG-Integration.BuildingOutputHallowedSmallFarmPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Hallowed SmallFarm	50			retired
+ATS.GG-Integration.BuildingOutputHarvesterCampPlus.v1	180	None	Buff	True	Extend	83	Woodcutters Camp +100	BuildingOutput	Harvester Camp	50			current
+ATS.GG-Integration.BuildingOutputHerbGardenMinus.v1	120	None	Debuff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Herb Garden	-50			retired
+ATS.GG-Integration.BuildingOutputHerbGardenPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Herb Garden	50			retired
+ATS.GG-Integration.BuildingOutputHerbGardenVariantsMinus.v1	180	None	Debuff	True	Extend	119	Woodcutters Camp +100	BuildingOutput	Herb Garden|Hallowed Herb Garden	-50			current
+ATS.GG-Integration.BuildingOutputHerbGardenVariantsPlus.v1	180	None	Buff	True	Extend	118	Woodcutters Camp +100	BuildingOutput	Herb Garden|Hallowed Herb Garden	50			current
+ATS.GG-Integration.BuildingOutputHerbalistsCampPlus.v1	180	None	Buff	True	Extend	85	Woodcutters Camp +100	BuildingOutput	Herbalist's Camp	50			current
+ATS.GG-Integration.BuildingOutputHomesteadMinus.v1	180	None	Debuff	True	Extend	115	Woodcutters Camp +100	BuildingOutput	Homestead	-50			current
+ATS.GG-Integration.BuildingOutputHomesteadPlus.v1	180	None	Buff	True	Extend	114	Woodcutters Camp +100	BuildingOutput	Homestead	50			current
+ATS.GG-Integration.BuildingOutputMakeshiftPostPlus.v1	180	None	Buff	True	Extend	76	Woodcutters Camp +100	BuildingOutput	Makeshift Post	50			current
+ATS.GG-Integration.BuildingOutputMinePlus.v1	180	None	Buff	True	Extend	96	Woodcutters Camp +100	BuildingOutput	Mine	30			current
+ATS.GG-Integration.BuildingOutputPlantationMinus.v1	180	None	Debuff	True	Extend	117	Woodcutters Camp +100	BuildingOutput	Plantation	-50			current
+ATS.GG-Integration.BuildingOutputPlantationPlus.v1	180	None	Buff	True	Extend	116	Woodcutters Camp +100	BuildingOutput	Plantation	50			current
+ATS.GG-Integration.BuildingOutputPrimitiveForagersCampPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	Primitive Forager's Camp	50			retired
+ATS.GG-Integration.BuildingOutputProvisionerPlus.v1	180	None	Buff	True	Extend	77	Woodcutters Camp +100	BuildingOutput	Provisioner	50			current
+ATS.GG-Integration.BuildingOutputSmallFarmMinus.v1	120	None	Debuff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	SmallFarm	-50			retired
+ATS.GG-Integration.BuildingOutputSmallFarmPlus.v1	120	None	Buff	False	Extend	0	Woodcutters Camp +100	BuildingOutput	SmallFarm	50			retired
+ATS.GG-Integration.BuildingOutputSmallFarmVariantsMinus.v1	180	None	Debuff	True	Extend	123	Woodcutters Camp +100	BuildingOutput	SmallFarm|Hallowed SmallFarm	-50			current
+ATS.GG-Integration.BuildingOutputSmallFarmVariantsPlus.v1	180	None	Buff	True	Extend	122	Woodcutters Camp +100	BuildingOutput	SmallFarm|Hallowed SmallFarm	50			current
+ATS.GG-Integration.BuildingOutputSmithyPlus.v1	180	None	Buff	True	Extend	98	Woodcutters Camp +100	BuildingOutput	Smithy	100			current
+ATS.GG-Integration.BuildingOutputStonecuttersCampPlus.v1	180	None	Buff	True	Extend	87	Woodcutters Camp +100	BuildingOutput	Stonecutter's Camp	50			current
+ATS.GG-Integration.BuildingOutputSupplierPlus.v1	180	None	Buff	True	Extend	78	Woodcutters Camp +100	BuildingOutput	Supplier	50			current
+ATS.GG-Integration.BuildingOutputTrappersCampPlus.v1	180	None	Buff	True	Extend	89	Woodcutters Camp +100	BuildingOutput	Trapper's Camp	50			current
+ATS.GG-Integration.BuildingOutputWoodcuttersCampPlus.v1	180	None	Buff	True	Extend	91	Woodcutters Camp +100	BuildingOutput	Woodcutters Camp	50			current
+ATS.GG-Integration.BuildingSpeedBakeryPlus.v1	180	None	Buff	True	Extend	67	Institution Global Production Rate	BuildingSpeed	Bakery	50			current
+ATS.GG-Integration.BuildingSpeedBlightPostPlus.v1	180	None	Buff	True	Extend	100	Institution Global Production Rate	BuildingSpeed	Blight Post	50			current
+ATS.GG-Integration.BuildingSpeedBreweryPlus.v1	180	None	Buff	False	Extend	0	Institution Global Production Rate	BuildingSpeed	Brewery	50			retired
+ATS.GG-Integration.BuildingSpeedBreweryVariantsPlus.v1	180	None	Buff	True	Extend	69	Institution Global Production Rate	BuildingSpeed	Brewery|Flawless Brewery	50			current
+ATS.GG-Integration.BuildingSpeedCookhousePlus.v1	180	None	Buff	True	Extend	101	Institution Global Production Rate	BuildingSpeed	Cookhouse	50			current
+ATS.GG-Integration.BuildingSpeedCrudeWorkstationPlus.v1	180	None	Buff	True	Extend	75	Institution Global Production Rate	BuildingSpeed	Crude Workstation	50			current
+ATS.GG-Integration.BuildingSpeedFishingHutPlus.v1	120	None	Buff	False	Extend	0	Institution Global Production Rate	BuildingSpeed	Fishing Hut	25			retired
+ATS.GG-Integration.BuildingSpeedFishingHutVariantsPlus.v1	180	None	Buff	True	Extend	103	Institution Global Production Rate	BuildingSpeed	Fishing Hut|Primitive Fishing Hut	25			current
+ATS.GG-Integration.BuildingSpeedFlawlessBreweryPlus.v1	180	None	Buff	False	Extend	0	Institution Global Production Rate	BuildingSpeed	Flawless Brewery	50			retired
+ATS.GG-Integration.BuildingSpeedMinePlus.v1	180	None	Buff	True	Extend	97	Institution Global Production Rate	BuildingSpeed	Mine	100			current
+ATS.GG-Integration.BuildingSpeedPrimitiveFishingHutPlus.v1	120	None	Buff	False	Extend	0	Institution Global Production Rate	BuildingSpeed	Primitive Fishing Hut	25			retired
+ATS.GG-Integration.BuildingSpeedSmithyPlus.v1	180	None	Buff	True	Extend	99	Institution Global Production Rate	BuildingSpeed	Smithy	50			current
+ATS.GG-Integration.BuildingSpeedSmokehousePlus.v1	180	None	Buff	True	Extend	102	Institution Global Production Rate	BuildingSpeed	Smokehouse	50			current
+ATS.GG-Integration.BuildingSpeedWoodcuttersCampMinus.v1	180	None	Debuff	True	Extend	105	Institution Global Production Rate	BuildingSpeed	Woodcutters Camp	-25			current
+ATS.GG-Integration.BuildingSpeedWoodcuttersCampPlus.v1	180	None	Buff	True	Extend	93	Institution Global Production Rate	BuildingSpeed	Woodcutters Camp	30			current
+ATS.GG-Integration.CacheHostility.v1	180	None	Buff	True	Extend	239	Hostility for Caches						current
+ATS.GG-Integration.CapacityPlus.v1	180	None	Buff	True	Extend	172	Institution Global Capacity	Capacity		3			current
+ATS.GG-Integration.ConstructionMinus.v1	180	None	Debuff	True	Extend	171	Construction Speed 50	Construction		-25			current
+ATS.GG-Integration.ConstructionPlus.v1	180	None	Buff	True	Extend	170	Construction Speed 50	Construction		50			current
+ATS.GG-Integration.DoubleChancePlus.v1	180	None	Buff	True	Extend	173	[TW] Global Extra Prod	DoubleChance		10			current
+ATS.GG-Integration.FuelUseMinus.v1	180	None	Buff	True	Extend	166	SE FuelRateHostility	FuelUse		-20			current
+ATS.GG-Integration.FuelUsePlus.v1	180	None	Debuff	True	Extend	162	SE FuelRateHostility	FuelUse		20			current
+ATS.GG-Integration.Giant.v1	30	Villager	Diagnostic	False	Exclude								test-only
+ATS.GG-Integration.Giants.v1	180	None	Mixed	False	Extend		GIANT.png						current
+ATS.GG-Integration.HarvestMinus.v1	180	None	Debuff	True	Extend	165	HarvestingRate +30	Harvest		-25			current
+ATS.GG-Integration.HarvestPlus.v1	180	None	Buff	True	Extend	161	HarvestingRate +30	Harvest		25			current
+ATS.GG-Integration.JobCapacityBuilderPlus.v1	180	None	Buff	True	Extend	149	Institution Global Capacity	JobCapacity	Builder	5			current
+ATS.GG-Integration.JobCapacityFarmerPlus.v1	180	None	Buff	True	Extend	150	Institution Global Capacity	JobCapacity	Farmer	5			current
+ATS.GG-Integration.JobCapacityHaulerPlus.v1	180	None	Buff	True	Extend	151	Institution Global Capacity	JobCapacity	Hauler	5			current
+ATS.GG-Integration.JobCapacityScoutPlus.v1	180	None	Buff	True	Extend	152	Institution Global Capacity	JobCapacity	Scout	5			current
+ATS.GG-Integration.JobCapacityWoodcutterPlus.v1	180	None	Buff	True	Extend	153	Institution Global Capacity	JobCapacity	Woodcutter	5			current
+ATS.GG-Integration.JobSpeedForagerPlus.v1	180	None	Buff	True	Extend	154	Workers carry more for Tablets	JobSpeed	Forager	15			current
+ATS.GG-Integration.JobSpeedHarvesterPlus.v1	180	None	Buff	True	Extend	155	Workers carry more for Tablets	JobSpeed	Harvester	15			current
+ATS.GG-Integration.JobSpeedHerbalistPlus.v1	180	None	Buff	True	Extend	156	Workers carry more for Tablets	JobSpeed	Herbalist	15			current
+ATS.GG-Integration.JobSpeedScoutPlus.v1	180	None	Buff	True	Extend	159	Workers carry more for Tablets	JobSpeed	Scout	7			current
+ATS.GG-Integration.JobSpeedStonecutterPlus.v1	180	None	Buff	True	Extend	157	Workers carry more for Tablets	JobSpeed	Stonecutter	15			current
+ATS.GG-Integration.JobSpeedTrapperPlus.v1	180	None	Buff	True	Extend	158	Workers carry more for Tablets	JobSpeed	Trapper	15			current
+ATS.GG-Integration.LossHostility.v1	180	None	Buff	True	Extend	240	Hostility for Death						current
+ATS.GG-Integration.Mixed01.v1	180	None	Mixed	True	Extend	220	Farming -25 for Wood +1					HarvestingRate -25|PlantingRate -25|Wood +1	current
+ATS.GG-Integration.Mixed02.v1	180	None	Mixed	True	Extend	221	HunterGatherers					Gatherers Prod +50|Farm -50|Clay Pit -50|Greenhouse -50|Grove -50|Herb Garden -50|Plantation -50|SmallFarm -50|SmallFarm -50 Haunted|Herb Garden -50 Haunted|Brineworks -50	current
+ATS.GG-Integration.Mixed03.v1	180	None	Mixed	True	Extend	222	Resolve for consumption					Generous Rations|Extra Consumption +50	current
+ATS.GG-Integration.Mixed04.v1	180	None	Mixed	True	Extend	223	Trade Block for Production Speed					Trader Interval -50|Global Production Faster 33	current
+ATS.GG-Integration.Mixed05.v1	180	None	Mixed	True	Extend	224	Relic time reduction					Relic Working TIme -25|Sacrifice Cost 25 Shorter	current
+ATS.GG-Integration.Mixed06.v1	180	None	Mixed	False	Extend	225	Consumption Control for Extra Production					Consumption Control Block - Without Restrictions|Global Extra Prod +10	retired
+ATS.GG-Integration.Mixed07.v1	180	None	Mixed	True	Extend	226	SE Rotting Wood					SEC Lumber Speed +50|Rotting Wood Workplace	current
+ATS.GG-Integration.Mixed08.v1	180	None	Mixed	False	Extend	227	Queens Sailors					Hostility +110|Hostility for Active Routes	retired
+ATS.GG-Integration.Mixed09.v1	180	None	Mixed	False	Extend	228	Gargoyle Hostility Composite					Gargoyle Hostility - flat hostility|Gargoyle Hostility - bonus per religion	retired
+ATS.GG-Integration.Mixed11.v1	180	None	Mixed	False	Extend	230	Replace Rainpunk Engine - Composite					Replace Rainpunk Engine - Prod Rate 1 - Cathode|Replace Rainpunk Engine - Prod Rate 2 - Cathode|Replace Rainpunk Engine - Extra Prod Chance - Cathode|Engines Blight Rate +20	retired
+ATS.GG-Integration.Mixed12.v1	180	None	Mixed	True	Extend	231	Royal Guard Training					More Resolve from Brawling - Institution|More Resolve from Brawling - Hearth|Trader Assault - 2 more Impatience	current
+ATS.GG-Integration.Mixed13.v1	180	None	Mixed	True	Extend	232	Copper For Trees [Parent]					Copper for each tree|Crystalized Dew -1	current
+ATS.GG-Integration.Mixed16.v1	180	None	Mixed	True	Extend	235	Resolve for Impatience					Additional Impatience for Death	current
+ATS.GG-Integration.Mixed18.v1	180	None	Mixed	True	Extend	237	Hostility for Sales					Less Resolve from Jerky|Less Resolve from Pie|Less Resolve from Skewers|Less Resolve from Biscuits|Less Resolve from Porridge|Less Resolve from Paste|Less Resolve from Pickled Goods	current
+ATS.GG-Integration.MovementMinus.v1	180	None	Debuff	True	Extend	167	SE M0_60 Off Roads [Muddy Ground]	Movement		-25			current
+ATS.GG-Integration.MovementPlus.v1	180	None	Buff	True	Extend	163	SE M0_60 Off Roads [Muddy Ground]	Movement		25			current
+ATS.GG-Integration.OffRoadMinus.v1	180	None	Debuff	True	Extend	169	SE M0_60 Off Roads [Muddy Ground]	OffRoad		-30			current
+ATS.GG-Integration.OutputBlightFuelPlus.v1	180	None	Buff	True	Extend	43	Training Gear +3	Output	Blight Fuel	2			current
+ATS.GG-Integration.OutputCraftingCoalPlus.v1	180	None	Buff	True	Extend	38	Training Gear +3	Output	[Crafting] Coal	2			current
+ATS.GG-Integration.OutputCraftingDyePlus.v1	180	None	Buff	True	Extend	39	Training Gear +3	Output	[Crafting] Dye	2			current
+ATS.GG-Integration.OutputCraftingFlourPlus.v1	180	None	Buff	True	Extend	40	Training Gear +3	Output	[Crafting] Flour	2			current
+ATS.GG-Integration.OutputCraftingOilPlus.v1	180	None	Buff	True	Extend	41	Training Gear +3	Output	[Crafting] Oil	2			current
+ATS.GG-Integration.OutputCraftingSaltPlus.v1	180	None	Buff	True	Extend	4	Training Gear +3	Output	[Crafting] Salt	1			current
+ATS.GG-Integration.OutputCraftingSeaMarrowPlus.v1	180	None	Buff	True	Extend	42	Training Gear +3	Output	[Crafting] Sea Marrow	2			current
+ATS.GG-Integration.OutputFoodProcessedBiscuitsPlus.v1	180	None	Buff	True	Extend	25	Training Gear +3	Output	[Food Processed] Biscuits	3			current
+ATS.GG-Integration.OutputFoodProcessedJerkyPlus.v1	180	None	Buff	True	Extend	26	Training Gear +3	Output	[Food Processed] Jerky	3			current
+ATS.GG-Integration.OutputFoodProcessedPastePlus.v1	180	None	Buff	True	Extend	27	Training Gear +3	Output	[Food Processed] Paste	3			current
+ATS.GG-Integration.OutputFoodProcessedPickledGoodsMinus.v1	180	None	Debuff	True	Extend	62	Training Gear +3	Output	[Food Processed] Pickled Goods	-2			current
+ATS.GG-Integration.OutputFoodProcessedPickledGoodsPlus.v1	180	None	Buff	True	Extend	28	Training Gear +3	Output	[Food Processed] Pickled Goods	3			current
+ATS.GG-Integration.OutputFoodProcessedPiePlus.v1	180	None	Buff	True	Extend	29	Training Gear +3	Output	[Food Processed] Pie	3			current
+ATS.GG-Integration.OutputFoodProcessedPorridgePlus.v1	180	None	Buff	True	Extend	30	Training Gear +3	Output	[Food Processed] Porridge	3			current
+ATS.GG-Integration.OutputFoodProcessedSkewersPlus.v1	180	None	Buff	True	Extend	31	Training Gear +3	Output	[Food Processed] Skewers	3			current
+ATS.GG-Integration.OutputFoodRawBerriesPlus.v1	180	None	Buff	True	Extend	14	Training Gear +3	Output	[Food Raw] Berries	2			current
+ATS.GG-Integration.OutputFoodRawEggsPlus.v1	180	None	Buff	True	Extend	15	Training Gear +3	Output	[Food Raw] Eggs	2			current
+ATS.GG-Integration.OutputFoodRawFishPlus.v1	180	None	Buff	True	Extend	23	Training Gear +3	Output	[Food Raw] Fish	1			current
+ATS.GG-Integration.OutputFoodRawGrainPlus.v1	180	None	Buff	True	Extend	16	Training Gear +3	Output	[Food Raw] Grain	2			current
+ATS.GG-Integration.OutputFoodRawHerbsPlus.v1	180	None	Buff	True	Extend	17	Training Gear +3	Output	[Food Raw] Herbs	2			current
+ATS.GG-Integration.OutputFoodRawInsectsPlus.v1	180	None	Buff	True	Extend	18	Training Gear +3	Output	[Food Raw] Insects	2			current
+ATS.GG-Integration.OutputFoodRawMeatPlus.v1	180	None	Buff	True	Extend	19	Training Gear +3	Output	[Food Raw] Meat	2			current
+ATS.GG-Integration.OutputFoodRawMushroomsPlus.v1	180	None	Buff	True	Extend	20	Training Gear +3	Output	[Food Raw] Mushrooms	2			current
+ATS.GG-Integration.OutputFoodRawRootsPlus.v1	180	None	Buff	True	Extend	21	Training Gear +3	Output	[Food Raw] Roots	2			current
+ATS.GG-Integration.OutputFoodRawVegetablesPlus.v1	180	None	Buff	True	Extend	22	Training Gear +3	Output	[Food Raw] Vegetables	2			current
+ATS.GG-Integration.OutputMatProcessedBricksPlus.v1	180	None	Buff	True	Extend	32	Training Gear +3	Output	[Mat Processed] Bricks	2			current
+ATS.GG-Integration.OutputMatProcessedFabricPlus.v1	180	None	Buff	True	Extend	33	Training Gear +3	Output	[Mat Processed] Fabric	2			current
+ATS.GG-Integration.OutputMatProcessedPipePlus.v1	180	None	Buff	True	Extend	36	Training Gear +3	Output	[Mat Processed] Pipe	1			current
+ATS.GG-Integration.OutputMatProcessedPlanksPlus.v1	180	None	Buff	True	Extend	2	Training Gear +3	Output	[Mat Processed] Planks	2			current
+ATS.GG-Integration.OutputMatRawAlgaePlus.v1	180	None	Buff	True	Extend	5	Training Gear +3	Output	[Mat Raw] Algae	1			current
+ATS.GG-Integration.OutputMatRawClayPlus.v1	180	None	Buff	True	Extend	7	Training Gear +3	Output	[Mat Raw] Clay	2			current
+ATS.GG-Integration.OutputMatRawLeatherPlus.v1	180	None	Buff	True	Extend	8	Training Gear +3	Output	[Mat Raw] Leather	2			current
+ATS.GG-Integration.OutputMatRawPlantFibrePlus.v1	180	None	Buff	True	Extend	9	Training Gear +3	Output	[Mat Raw] Plant Fibre	2			current
+ATS.GG-Integration.OutputMatRawReedsPlus.v1	180	None	Buff	True	Extend	10	Training Gear +3	Output	[Mat Raw] Reeds	2			current
+ATS.GG-Integration.OutputMatRawResinPlus.v1	180	None	Buff	True	Extend	11	Training Gear +3	Output	[Mat Raw] Resin	2			current
+ATS.GG-Integration.OutputMatRawScalesPlus.v1	180	None	Buff	True	Extend	6	Training Gear +3	Output	[Mat Raw] Scales	1			current
+ATS.GG-Integration.OutputMatRawStonePlus.v1	180	None	Buff	True	Extend	12	Training Gear +3	Output	[Mat Raw] Stone	2			current
+ATS.GG-Integration.OutputMatRawWoodPlus.v1	180	None	Buff	True	Extend	3	Training Gear +3	Output	[Mat Raw] Wood	1			current
+ATS.GG-Integration.OutputMetalCopperBarPlus.v1	180	None	Buff	True	Extend	34	Training Gear +3	Output	[Metal] Copper Bar	2			current
+ATS.GG-Integration.OutputMetalCopperOrePlus.v1	180	None	Buff	True	Extend	13	Training Gear +3	Output	[Metal] Copper Ore	2			current
+ATS.GG-Integration.OutputMetalCrystalizedDewMinus.v1	180	None	Debuff	True	Extend	64	Training Gear +3	Output	[Metal] Crystalized Dew	-1			current
+ATS.GG-Integration.OutputMetalCrystalizedDewPlus.v1	180	None	Buff	True	Extend	35	Training Gear +3	Output	[Metal] Crystalized Dew	2			current
+ATS.GG-Integration.OutputNeedsAlePlus.v1	180	None	Buff	True	Extend	44	Training Gear +3	Output	[Needs] Ale	3			current
+ATS.GG-Integration.OutputNeedsBootsPlus.v1	180	None	Buff	True	Extend	45	Training Gear +3	Output	[Needs] Boots	3			current
+ATS.GG-Integration.OutputNeedsCoatsPlus.v1	180	None	Buff	True	Extend	46	Training Gear +3	Output	[Needs] Coats	3			current
+ATS.GG-Integration.OutputNeedsIncensePlus.v1	180	None	Buff	True	Extend	47	Training Gear +3	Output	[Needs] Incense	3			current
+ATS.GG-Integration.OutputNeedsScrollsPlus.v1	180	None	Buff	True	Extend	48	Training Gear +3	Output	[Needs] Scrolls	3			current
+ATS.GG-Integration.OutputNeedsTeaMinus.v1	180	None	Debuff	True	Extend	63	Training Gear +3	Output	[Needs] Tea	-2			current
+ATS.GG-Integration.OutputNeedsTeaPlus.v1	180	None	Buff	True	Extend	49	Training Gear +3	Output	[Needs] Tea	3			current
+ATS.GG-Integration.OutputNeedsTrainingGearPlus.v1	180	None	Buff	True	Extend	1	Training Gear +3	Output	[Needs] Training Gear	3			current
+ATS.GG-Integration.OutputNeedsWinePlus.v1	180	None	Buff	True	Extend	50	Training Gear +3	Output	[Needs] Wine	3			current
+ATS.GG-Integration.OutputOtherFishingBaitPlus.v1	180	None	Buff	True	Extend	24	Training Gear +3	Output	[Other] Fishing Bait	1			current
+ATS.GG-Integration.OutputPacksPackofBuildingMaterialsPlus.v1	180	None	Buff	True	Extend	54	Training Gear +3	Output	[Packs] Pack of Building Materials	1			current
+ATS.GG-Integration.OutputPacksPackofCropsPlus.v1	180	None	Buff	True	Extend	55	Training Gear +3	Output	[Packs] Pack of Crops	1			current
+ATS.GG-Integration.OutputPacksPackofLuxuryGoodsPlus.v1	180	None	Buff	True	Extend	56	Training Gear +3	Output	[Packs] Pack of Luxury Goods	1			current
+ATS.GG-Integration.OutputPacksPackofProvisionsPlus.v1	180	None	Buff	True	Extend	57	Training Gear +3	Output	[Packs] Pack of Provisions	1			current
+ATS.GG-Integration.OutputPacksPackofTradeGoodsPlus.v1	180	None	Buff	True	Extend	58	Training Gear +3	Output	[Packs] Pack of Trade Goods	1			current
+ATS.GG-Integration.OutputRainWaterPlus.v1	180	None	Buff	True	Extend	59	Training Gear +3	Output	[Water] Clearance Water|[Water] Drizzle Water|[Water] Storm Water	1			current
+ATS.GG-Integration.OutputToolsSimpleToolsPlus.v1	180	None	Buff	True	Extend	37	Training Gear +3	Output	[Tools] Simple Tools	1			current
+ATS.GG-Integration.OutputVesselBarrelsPlus.v1	180	None	Buff	True	Extend	51	Training Gear +3	Output	[Vessel] Barrels	2			current
+ATS.GG-Integration.OutputVesselPotteryPlus.v1	180	None	Buff	True	Extend	52	Training Gear +3	Output	[Vessel] Pottery	2			current
+ATS.GG-Integration.OutputVesselWaterskinPlus.v1	180	None	Buff	True	Extend	53	Training Gear +3	Output	[Vessel] Waterskin	2			current
+ATS.GG-Integration.OutputWaterClearanceWaterPlus.v1	120	None	Buff	False	Extend	0	Training Gear +3	Output	[Water] Clearance Water	1			retired
+ATS.GG-Integration.OutputWaterDrizzleWaterPlus.v1	120	None	Buff	False	Extend	0	Training Gear +3	Output	[Water] Drizzle Water	1			retired
+ATS.GG-Integration.OutputWaterStormWaterPlus.v1	120	None	Buff	False	Extend	0	Training Gear +3	Output	[Water] Storm Water	1			retired
+ATS.GG-Integration.PeriodicAle.v1	180	None	Buff	True	Extend	201	Ale 5pm			5	60		current
+ATS.GG-Integration.PeriodicAmber.v1	180	None	Buff	True	Extend	178	Amber 5pm			5	60		current
+ATS.GG-Integration.PeriodicBarrels.v1	180	None	Buff	True	Extend	209	Barrels 5pm			5	60		current
+ATS.GG-Integration.PeriodicBerries.v1	180	None	Buff	True	Extend	184	Berries 5pm			5	60		current
+ATS.GG-Integration.PeriodicBiscuits.v1	180	None	Buff	True	Extend	179	Biscuits 5pm			5	60		current
+ATS.GG-Integration.PeriodicBoots.v1	180	None	Buff	True	Extend	202	Boots 5pm			5	60		current
+ATS.GG-Integration.PeriodicClay.v1	180	None	Buff	True	Extend	194	Clay 5pm			5	60		current
+ATS.GG-Integration.PeriodicClearanceWater.v1	180	None	Buff	True	Extend	214	Clearence water 50 pm			1	1.2		current
+ATS.GG-Integration.PeriodicCoal.v1	180	None	Buff	True	Extend	174	Coal 5pm			5	60		current
+ATS.GG-Integration.PeriodicCoats.v1	180	None	Buff	True	Extend	203	Coats 5pm			5	60		current
+ATS.GG-Integration.PeriodicCopperBars.v1	180	None	Buff	True	Extend	199	Copper Bars 5pm			5	60		current
+ATS.GG-Integration.PeriodicCopperOre.v1	180	None	Buff	True	Extend	200	Copper Ore 5pm			5	60		current
+ATS.GG-Integration.PeriodicDrizzleWater.v1	180	None	Buff	True	Extend	215	Drizzle water 50 pm			1	1.2		current
+ATS.GG-Integration.PeriodicEggs.v1	180	None	Buff	True	Extend	185	Eggs 5pm Stormbird			5	60		current
+ATS.GG-Integration.PeriodicFiber.v1	180	None	Buff	True	Extend	196	Fiber 5pm			5	60		current
+ATS.GG-Integration.PeriodicFish.v1	180	None	Buff	True	Extend	186	Fish 5pm			5	60		current
+ATS.GG-Integration.PeriodicFlour.v1	180	None	Buff	True	Extend	175	Flour 5pm			5	60		current
+ATS.GG-Integration.PeriodicFoodLoss.v1	180	None	Debuff	True	Extend	217	Outpost_RemoveFoodOverTime - very hard			-5	10		current
+ATS.GG-Integration.PeriodicFuelLoss.v1	180	None	Debuff	True	Extend	218	TEST Plague of Fire			-2	10		current
+ATS.GG-Integration.PeriodicGrain.v1	180	None	Buff	True	Extend	187	Grain 5pm			5	60		current
+ATS.GG-Integration.PeriodicHerbs.v1	180	None	Buff	True	Extend	188	Herbs 5pm			5	60		current
+ATS.GG-Integration.PeriodicIncense.v1	180	None	Buff	True	Extend	204	Incense 5pm			5	60		current
+ATS.GG-Integration.PeriodicInsects.v1	180	None	Buff	True	Extend	189	Insects 5pm			5	60		current
+ATS.GG-Integration.PeriodicJerky.v1	180	None	Buff	True	Extend	180	Jerky 5pm			5	60		current
+ATS.GG-Integration.PeriodicLeather.v1	180	None	Buff	True	Extend	195	Leather 5pm			5	60		current
+ATS.GG-Integration.PeriodicMeat.v1	180	None	Buff	True	Extend	190	Meat 5pm			5	60		current
+ATS.GG-Integration.PeriodicMushrooms.v1	180	None	Buff	True	Extend	191	Mushrooms 5pm			5	60		current
+ATS.GG-Integration.PeriodicOil.v1	180	None	Buff	True	Extend	176	Oil 5pm			5	60		current
+ATS.GG-Integration.PeriodicPickledgoods.v1	180	None	Buff	True	Extend	181	Pickled goods 5pm			5	60		current
+ATS.GG-Integration.PeriodicPie.v1	180	None	Buff	True	Extend	182	Pie 5pm			5	60		current
+ATS.GG-Integration.PeriodicPottery.v1	180	None	Buff	True	Extend	210	Pottery 5pm			5	60		current
+ATS.GG-Integration.PeriodicReeds.v1	180	None	Buff	True	Extend	197	Reeds 5pm			5	60		current
+ATS.GG-Integration.PeriodicResin.v1	180	None	Buff	True	Extend	212	Resin 3pm			3	60		current
+ATS.GG-Integration.PeriodicRoots.v1	180	None	Buff	True	Extend	192	Roots 5pm			5	60		current
+ATS.GG-Integration.PeriodicScrolls.v1	180	None	Buff	True	Extend	205	Manuscripts (paper) 5pm			5	60		current
+ATS.GG-Integration.PeriodicSeaMarrow.v1	180	None	Buff	True	Extend	177	Sea Marrow 5pm			5	60		current
+ATS.GG-Integration.PeriodicSkewers.v1	180	None	Buff	True	Extend	183	Skewers 5pm			5	60		current
+ATS.GG-Integration.PeriodicStone.v1	180	None	Buff	True	Extend	198	Stone 5pm			5	60		current
+ATS.GG-Integration.PeriodicStormWater.v1	180	None	Buff	True	Extend	216	Storm water 50 pm			1	1.2		current
+ATS.GG-Integration.PeriodicTea.v1	180	None	Buff	True	Extend	206	Tea 5pm			5	60		current
+ATS.GG-Integration.PeriodicTools.v1	180	None	Buff	True	Extend	213	Tools 2pm			2	60		current
+ATS.GG-Integration.PeriodicTrainingGear.v1	180	None	Buff	True	Extend	207	Training Gear 5pm			5	60		current
+ATS.GG-Integration.PeriodicVegetables.v1	180	None	Buff	True	Extend	193	Vegetables 5pm			5	60		current
+ATS.GG-Integration.PeriodicWaterLoss.v1	180	None	Debuff	True	Extend	219	NoxiousMachinery_RemoveWaterOverTime - hard			-4	10		current
+ATS.GG-Integration.PeriodicWaterskins.v1	180	None	Buff	True	Extend	211	Waterskins 5pm			5	60		current
+ATS.GG-Integration.PeriodicWine.v1	180	None	Buff	True	Extend	208	Wine 5pm			5	60		current
+ATS.GG-Integration.PlantingMinus.v1	180	None	Debuff	True	Extend	164	PlantingRate +30	Planting		-25			current
+ATS.GG-Integration.PlantingPlus.v1	180	None	Buff	True	Extend	160	PlantingRate +30	Planting		25			current
+ATS.GG-Integration.Probe.v1	30	None	Diagnostic	False	Independent								test-only
+ATS.GG-Integration.Production.v1	30	None	Diagnostic	False	Independent					0.25			test-only
+ATS.GG-Integration.ProductionBoost.v1	180	None	Buff	True	Extend		Institution Global Production Rate			0.25			current
+ATS.GG-Integration.ProductionSlowdown.v1	180	None	Debuff	True	Extend		TEST Plague of Mosquito			-0.25			current
+ATS.GG-Integration.RoadsPlus.v1	180	None	Buff	True	Extend	168	SE M0_60 Off Roads [Muddy Ground]	Roads		25			current
+ATS.GG-Integration.TagChanceBuildingMaterialTagPlus.v1	180	None	Buff	True	Extend	144	[TW] Global Extra Prod	TagChance	Building Material Tag	8			current
+ATS.GG-Integration.TagChanceCopperBarandCrystalizedTagPlus.v1	180	None	Buff	True	Extend	145	[TW] Global Extra Prod	TagChance	Copper Bar and Crystalized Tag	8			current
+ATS.GG-Integration.TagChanceFarmRecipeTagPlus.v1	180	None	Buff	True	Extend	146	[TW] Global Extra Prod	TagChance	Farm Recipe Tag	8			current
+ATS.GG-Integration.TagChanceOreTagPlus.v1	180	None	Buff	True	Extend	147	[TW] Global Extra Prod	TagChance	Ore Tag	3			current
+ATS.GG-Integration.TagChanceRecipeWithWaterTagPlus.v1	180	None	Buff	True	Extend	148	[TW] Global Extra Prod	TagChance	Recipe With Water Tag	5			current
+ATS.GG-Integration.TagOutputBuildingMaterialTagMinus.v1	180	None	Debuff	True	Extend	126	SE Metal Prod Penalty	TagOutput	Building Material Tag	-50			current
+ATS.GG-Integration.TagOutputFuelTagPlus.v1	180	None	Buff	True	Extend	128	SE Metal Prod Penalty	TagOutput	Fuel Tag	33			current
+ATS.GG-Integration.TagOutputGatheringTagPlus.v1	180	None	Buff	True	Extend	129	SE Metal Prod Penalty	TagOutput	Gathering Tag	100			current
+ATS.GG-Integration.TagOutputPacksTagMinus.v1	180	None	Debuff	True	Extend	131	SE Metal Prod Penalty	TagOutput	Packs Tag	-50			current
+ATS.GG-Integration.TagOutputPacksTagPlus.v1	180	None	Buff	True	Extend	130	SE Metal Prod Penalty	TagOutput	Packs Tag	50			current
+ATS.GG-Integration.TagOutputTagMetalBarsinrecipeMinus.v1	180	None	Debuff	True	Extend	127	SE Metal Prod Penalty	TagOutput	[Tag] Metal Bars in recipe	-50			current
+ATS.GG-Integration.TagSpeedBuildingMaterialTagPlus.v1	180	None	Buff	True	Extend	132	Institution Global Production Rate	TagSpeed	Building Material Tag	3			current
+ATS.GG-Integration.TagSpeedComplexFoodTagPlus.v1	180	None	Buff	True	Extend	133	Institution Global Production Rate	TagSpeed	Complex Food Tag	15			current
+ATS.GG-Integration.TagSpeedFabricTagPlus.v1	180	None	Buff	True	Extend	134	Institution Global Production Rate	TagSpeed	Fabric Tag	5			current
+ATS.GG-Integration.TagSpeedFishingTagMinus.v1	180	None	Debuff	True	Extend	135	Institution Global Production Rate	TagSpeed	Fishing Tag	-50			current
+ATS.GG-Integration.TagSpeedFoodTagMinus.v1	180	None	Debuff	True	Extend	137	Institution Global Production Rate	TagSpeed	Food Tag	-15			current
+ATS.GG-Integration.TagSpeedFoodTagPlus.v1	180	None	Buff	True	Extend	136	Institution Global Production Rate	TagSpeed	Food Tag	20			current
+ATS.GG-Integration.TagSpeedFuelTagPlus.v1	180	None	Buff	True	Extend	138	Institution Global Production Rate	TagSpeed	Fuel Tag	33			current
+ATS.GG-Integration.TagSpeedGatheringTagMinus.v1	180	None	Debuff	True	Extend	143	Institution Global Production Rate	TagSpeed	Gathering Tag	-50			current
+ATS.GG-Integration.TagSpeedGatheringTagPlus.v1	180	None	Buff	True	Extend	142	Institution Global Production Rate	TagSpeed	Gathering Tag	30			current
+ATS.GG-Integration.TagSpeedOreTagPlus.v1	180	None	Buff	True	Extend	139	Institution Global Production Rate	TagSpeed	Ore Tag	33			current
+ATS.GG-Integration.TagSpeedPacksTagPlus.v1	180	None	Buff	True	Extend	140	Institution Global Production Rate	TagSpeed	Packs Tag	33			current
+ATS.GG-Integration.TagSpeedTagMetalBarsinrecipePlus.v1	180	None	Buff	True	Extend	141	Institution Global Production Rate	TagSpeed	[Tag] Metal Bars in recipe	33			current
+ATS.GG-Integration.WorkshopTempo.v1	30	None	Buff	False	Extend		Workers carry more for Tablets			0.25			test-only

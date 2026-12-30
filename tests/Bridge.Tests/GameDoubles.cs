@@ -49,10 +49,12 @@ namespace Eremite.Model
     public class Settings : UnityEngine.Object
     {
         public Effects.SpawnOreAroundEffectModel[] effects = [];
+        public AltarEffectModel[] altarEffects = [];
+        public readonly Dictionary<string, EffectModel> Stones = new();
         public RelicModel[] Relics = [];
         public readonly Dictionary<string, Effects.SpawnBuildingAroundHearth> RelicEffects = new();
-        public bool ContainsEffect(string name) => RelicEffects.ContainsKey(name);
-        public UnityEngine.Object GetEffect(string name) => RelicEffects[name];
+        public bool ContainsEffect(string name) => RelicEffects.ContainsKey(name) || Stones.ContainsKey(name);
+        public EffectModel GetEffect(string name) => Stones.TryGetValue(name, out var stone) ? stone : RelicEffects[name];
         public GoodModel[] Goods = [];
         public GoodModel tradeCurrency;
         public WorkshopModel[] workshops = [];
@@ -112,7 +114,7 @@ namespace Eremite.Characters.Villagers
 
 namespace Eremite.Model.Effects
 {
-    public class SpawnBuildingAroundHearth : UnityEngine.Object
+    public class SpawnBuildingAroundHearth : EffectModel
     {
         public BuildingModel[] toSpawn = [];
         public bool Eligible = true;
@@ -212,7 +214,13 @@ namespace Eremite.Services
         public Dictionary<string, int> Stock = new();
         public int GetAmount(string name) => Stock.GetValueOrDefault(name);
         public void Store(Good good, StorageOperationType type) => Stock[good.Name] = GetAmount(good.Name) + good.Amount;
-        public void Remove(Good good, StorageOperationType type) => Stock[good.Name] -= good.Amount;
+        public Action<Good> BeforeRemove, AfterRemove;
+        public void Remove(Good good, StorageOperationType type)
+        {
+            BeforeRemove?.Invoke(good);
+            Stock[good.Name] -= good.Amount;
+            AfterRemove?.Invoke(good);
+        }
     }
     public static class GameService { public static StorageService StorageService = new(); }
     public static class Serviceable
@@ -227,18 +235,26 @@ namespace Eremite.Services
     }
     public class ServicesDouble
     {
+        public int Picks;
+        public int GetWildcardPicksLeft() => Picks;
+        public void GrantWildcardPick(int count) => Picks += count;
+        public readonly HashSet<BuildingModel> Known = new();
+        public bool IsUnlocked(BuildingModel model) => Known.Contains(model);
         public Dictionary<int, Hearth> Hearths = new();
         public bool Fits(RelicModel model) => true;
         public Dictionary<int, Road> Roads = new();
         public Dictionary<int, Building> Buildings = new();
         public Dictionary<int, Villager> Villagers = new();
         public int Releases;
+        public Action BeforeRelease, AfterRelease;
         public void ReleaseFromProfession(Villager villager, bool manual)
         {
             if (!manual || villager == null || !villager.state.isAlive || !villager.Assigned || villager.IsBoundToWorkplace)
                 throw new InvalidOperationException("invalid release");
+            BeforeRelease?.Invoke();
             villager.Assigned = false;
             Releases++;
+            AfterRelease?.Invoke();
         }
         public RaceModel[] Races = [new()];
         public Villager Spawned = new();
@@ -271,10 +287,24 @@ namespace Eremite
         public void Focus() => onFocus();
     }
     public static class Constants { public static readonly UnityEngine.Vector2Int Vector2IntNone = new(-1, -1); }
-    public class StateDouble { public WorldDouble World = new(); }
-    public static class MB { public static Settings Settings => Serviceable.Settings; }
+    public class StateDouble { public WorldDouble World = new(); public StoneState Cornerstones = new(); }
+    public class BlueprintDouble { public BuildingModel building = new(); }
+    public class BiomeDouble
+    {
+        public BiomeDouble Blueprints => this;
+        public BlueprintDouble[] wildcards = [];
+    }
+    public static class MB
+    {
+        public static Settings Settings => Serviceable.Settings;
+        public static StoneServices TwitchService = new();
+        public static ServicesDouble MetaConditionsService = new();
+    }
     public static class GameMB
     {
+        public static BiomeDouble BiomeService = new();
+        public static StoneServices Biome = new(), CalendarService = new(), PerksService = new(), CornerstonesService = new();
+        public static ServicesDouble GameContentService = new();
         public static ReputationDouble ReputationService;
         public static StateDouble StateService = new();
         public static float GameTime;

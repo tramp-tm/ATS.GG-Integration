@@ -16,6 +16,7 @@ internal sealed class PluginConfig : IDisposable
     private readonly ConfigEntry<string> _channelId;
     private readonly ConfigEntry<bool> _enable;
     private readonly ConfigEntry<bool> _debug;
+    private readonly ConfigEntry<string> _keywords;
     private readonly ConfigEntry<KeyCode> _panelKey;
     private readonly (GameAction Action, ConfigEntry<int> Price)[] _prices;
     private volatile InteractionSettings _snapshot;
@@ -27,10 +28,22 @@ internal sealed class PluginConfig : IDisposable
     public KeyCode PanelKey => _panelKey.Value;
     public string[] PriceLines { get; private set; } = [];
 
-    internal sealed class InteractionSettings(bool debug, InteractionEngine rules)
+    internal sealed class InteractionSettings(bool debug, InteractionEngine rules, string keywords)
     {
         public bool Debug { get; } = debug;
         public InteractionEngine Rules { get; } = rules;
+        private readonly Regex? _filter = BuildFilter(keywords);
+
+        public bool IsInteractive(string? message) => _filter == null || (message != null && _filter.IsMatch(message));
+
+        private static Regex? BuildFilter(string keywords)
+        {
+            var words = keywords.Split(new[] { ",", ";" }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim()).Where(s => s.Length > 0).Select(Regex.Escape).ToArray();
+            if (words.Length == 0) return null;
+            return new Regex(@"(?<!\w)(?:" + string.Join("|", words) + @")(?!\w)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
     }
 
     public PluginConfig(ConfigFile config, Action<string> warn)
@@ -40,13 +53,16 @@ internal sealed class PluginConfig : IDisposable
         _enable = config.Bind("GoodGame", "Enable", true, "Connect inside settlements");
         _panelKey = config.Bind("GoodGame", "PanelKey", KeyCode.F8, "Toggle the GoodGame status and session log window");
         _debug = config.Bind("GoodGame", "DEBUG", false, "Allow EVERY viewer to simulate payments with !donate");
+        _keywords = config.Bind("GoodGame", "InteractionKeywords", "",
+            "Require any listed whole keyword in the donation comment (comma-separated, case-insensitive). Leave empty to match by amount only. Also applies to !donate.");
 
         _prices = DonationCatalog.All.Select(item =>
             (item.Key, config.Bind("Actions", item.Key.ToString(), 0, item.Description))).ToArray();
-        _snapshot = new InteractionSettings(_debug.Value, BuildRules(_warn));
+        _snapshot = new InteractionSettings(_debug.Value, BuildRules(_warn), _keywords.Value);
         ValidateChannel(this, EventArgs.Empty);
         foreach (var entry in _prices) entry.Price.SettingChanged += PricesChanged;
-        _debug.SettingChanged += DebugChanged;
+        _debug.SettingChanged += OptionsChanged;
+        _keywords.SettingChanged += OptionsChanged;
         _enable.SettingChanged += ValidateChannel;
         _channelId.SettingChanged += ValidateChannel;
     }
@@ -67,14 +83,14 @@ internal sealed class PluginConfig : IDisposable
         // Publish before logging: a listener can change another setting synchronously.
         var warnings = new List<string>();
         lock (_settingsLock)
-            _snapshot = new InteractionSettings(_debug.Value, BuildRules(warnings.Add));
+            _snapshot = new InteractionSettings(_debug.Value, BuildRules(warnings.Add), _keywords.Value);
         foreach (var warning in warnings) _warn(warning);
     }
 
-    private void DebugChanged(object? sender, EventArgs args)
+    private void OptionsChanged(object? sender, EventArgs args)
     {
         lock (_settingsLock)
-            _snapshot = new InteractionSettings(_debug.Value, _snapshot.Rules);
+            _snapshot = new InteractionSettings(_debug.Value, _snapshot.Rules, _keywords.Value);
     }
 
     private void ValidateChannel(object? sender, EventArgs args)
@@ -92,7 +108,8 @@ internal sealed class PluginConfig : IDisposable
     public void Dispose()
     {
         foreach (var entry in _prices) entry.Price.SettingChanged -= PricesChanged;
-        _debug.SettingChanged -= DebugChanged;
+        _debug.SettingChanged -= OptionsChanged;
+        _keywords.SettingChanged -= OptionsChanged;
         _enable.SettingChanged -= ValidateChannel;
         _channelId.SettingChanged -= ValidateChannel;
     }

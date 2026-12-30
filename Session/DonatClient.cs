@@ -2,15 +2,16 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AtS.GGintegration.Events;
+using AtS.GGintegration.Game;
 using AtS.GGintegration.GoodGame;
 using AtS.GGintegration.GoodGame.Protocol;
 using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.ws_client;
 
-internal sealed class DonatClient(string channel, PluginConfig settings, Func<bool> canExecute, SessionLog log)
+internal sealed class DonatClient(string channel, PluginConfig settings, Func<bool> canExecute, SessionLog log, GameBridge bridge)
 {
-    private readonly Action<GameCommand> _execute = new DonatController(log).Execute;
+    private readonly Action<GameCommand> _execute = new DonatController(log, bridge).Execute;
     private readonly CommandQueue _pending = new(message => Warn(log, message));
     private CancellationTokenSource? _lifetime;
     private Task _worker = Task.CompletedTask;
@@ -71,8 +72,8 @@ internal sealed class DonatClient(string channel, PluginConfig settings, Func<bo
         var lifetime = _lifetime;
         if (lifetime == null) return;
         _lifetime = null;
-        lifetime.Cancel();
-        _ = ReleaseAsync(_worker, lifetime);
+        try { lifetime.Cancel(); }
+        finally { _ = ReleaseAsync(_worker, lifetime); }
     }
 
     private static async Task ReleaseAsync(Task worker, CancellationTokenSource lifetime)
@@ -93,7 +94,9 @@ internal sealed class DonatClient(string channel, PluginConfig settings, Func<bo
             _ => null
         };
         if (donation == null) return;
-        if (snapshot.Rules.Match(donation) is GameCommand command)
+        if (!snapshot.IsInteractive(donation.Message))
+            log.Donation(donation, "нет ключевого слова");
+        else if (snapshot.Rules.Match(donation) is GameCommand command)
             log.Donation(donation, _pending.Enqueue(command) ? command.Action.ToString() : "очередь переполнена");
         else log.Donation(donation, "нет действия");
     }

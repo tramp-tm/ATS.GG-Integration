@@ -1,0 +1,51 @@
+<Project>
+  <PropertyGroup>
+    <TimerDir>$(Work)/timer</TimerDir>
+    <Fixtures>$(MSBuildThisFileDirectory)../Fixtures/Compatibility</Fixtures>
+    <ApiArg Condition="'$(AtsApi)' != ''">--ats-api</ApiArg>
+  </PropertyGroup>
+
+  <Target Name="_Mono" DependsOnTargets="_Compile">
+    <Error Condition="'$(ExportV1)' != '' and Exists('$(ExportV1)')" Text="ExportV1 requires a new directory" />
+    <Error Condition="'$(ReadV1)' != '' and !Exists('$(ReadV1)')" Text="ReadV1 requires historical fixtures" />
+    <ItemGroup>
+      <Managed Include="$(GameManagedPath)/Assembly-CSharp.dll;$(GameManagedPath)/UnityEngine*.dll;$(GameManagedPath)/Unity.TextMeshPro.dll;$(GameManagedPath)/Sirenix*.dll;$(GameManagedPath)/UniRx.dll;$(GameManagedPath)/UniTask.dll;$(GameManagedPath)/Newtonsoft.Json.dll" />
+      <!-- Resolve SoundReferences when isolating StoreWithSound after the native inventory write. -->
+      <Managed Include="$(GameManagedPath)/DOTween.dll;$(GameManagedPath)/Unity.InputSystem.dll" />
+      <!-- Loading the real Craftsman task tree resolves BasePathfindingTask even without navigation. -->
+      <Managed Include="$(GameManagedPath)/AstarPathfindingProject.dll;$(GameManagedPath)/PackageTools.dll" />
+      <Managed Include="$(GameManagedPath)/Drawing.dll;$(GameManagedPath)/Unity.Mathematics.dll;$(GameManagedPath)/Unity.Collections.dll;$(GameManagedPath)/Unity.Burst.dll" />
+      <Managed Include="$(Core)/0Harmony.dll;$(Core)/BepInEx.dll;$(Core)/Mono.Cecil.dll;$(Core)/MonoMod.Utils.dll;$(Core)/MonoMod.RuntimeDetour.dll" />
+      <Snapshot Include="giant;pending-giants;stacked" />
+    </ItemGroup>
+    <MakeDir Directories="$(TimerDir)" />
+    <VerifyFileHash File="$(Fixtures)/history.zip" Algorithm="SHA256" Hash="67f15a108c7fc90d5a91615fa3d64e84b5df16f22ca603563536c4522973cf02" />
+    <VerifyFileHash File="$(Fixtures)/models.tsv" Algorithm="SHA256" Hash="d0c0948c2ae31f29c67bd7a0cfad87dc4063f66796b60da8f78751ff4878218e" />
+    <Unzip SourceFiles="$(Fixtures)/history.zip" DestinationFolder="$(TimerDir)/history" />
+    <Copy SourceFiles="$(Fixtures)/models.tsv" DestinationFolder="$(TimerDir)" />
+    <Copy SourceFiles="@(Managed)" DestinationFolder="$(TimerDir)" UseSymboliclinksIfPossible="true" />
+    <Copy Condition="'$(AtsApi)' != ''" SourceFiles="$(AtsApi)" DestinationFiles="$(TimerDir)/API.dll" />
+    <Message Condition="'$(AtsApi)' != ''" Importance="high" Text="Mono: ATS API enabled" />
+    <Exec WorkingDirectory="$(TimerDir)" Timeout="$(ChildTimeoutMs)"
+          Command="mcs -sdk:4.7.2 -r:/usr/lib/mono/4.7.2-api/Facades/netstandard.dll -r:Assembly-CSharp.dll,UnityEngine.CoreModule.dll,UnityEngine.UI.dll,Sirenix.Serialization.dll,UniRx.dll,UniTask.dll,0Harmony.dll,Newtonsoft.Json.dll -out:Timer.exe &quot;$(MSBuildThisFileDirectory)Program.cs&quot; &quot;$(MSBuildThisFileDirectory)Periodic.cs&quot; &quot;$(MSBuildThisFileDirectory)Contracts.cs&quot; &quot;$(MSBuildThisFileDirectory)Strike.cs&quot;" />
+    <Copy SourceFiles="$(Work)/test/$(Dll)" DestinationFolder="$(TimerDir)" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Run" Properties="Mode=test;Folder=$(TimerDir)" />
+    <Copy Condition="'$(ExportV1)' != ''" SourceFiles="@(Snapshot->'$(TimerDir)/%(Identity)')" DestinationFolder="$(ExportV1)" />
+
+    <!-- Same snapshots, fresh process, production DLL with diagnostic launches compiled out. -->
+    <Copy SourceFiles="$(Work)/normal/$(Dll)" DestinationFolder="$(TimerDir)" />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_Run" Properties="Mode=restore;Folder=$(TimerDir)" />
+    <Copy Condition="'$(ReadV1)' != ''" SourceFiles="@(Snapshot->'$(ReadV1)/%(Identity)')" DestinationFolder="$(TimerDir)" />
+    <MSBuild Condition="'$(ReadV1)' != ''" Projects="$(MSBuildProjectFullPath)" Targets="_Run" Properties="Mode=legacy;Folder=$(TimerDir)" />
+    <ItemGroup><Done Include="Mono" /></ItemGroup>
+  </Target>
+
+  <!-- Disable inlining of the Unity-only Object.GetName fallback. -->
+  <PropertyGroup>
+    <RestoreArgs Condition="'$(Mode)' == 'restore'">--restore-only</RestoreArgs>
+    <RestoreArgs Condition="'$(Mode)' == 'legacy'">--restore-only --legacy-duration</RestoreArgs>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Mode)' == 'test' or '$(Mode)' == 'restore' or '$(Mode)' == 'legacy'">
+    <Check Include="Mono-$(Mode)" Cwd="$(Folder)" Command="mono --optimize=-inline Timer.exe $(ApiArg) $(RestoreArgs)" Marker="PASS " />
+  </ItemGroup>
+</Project>

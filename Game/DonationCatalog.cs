@@ -5,12 +5,24 @@ using AtS.GGintegration.Interaction;
 
 namespace AtS.GGintegration.Game;
 
-internal sealed class DonationAction(GameAction key, string description, Func<ActionResult> execute,
+internal sealed class TemporaryCommands(Func<ActionResult> giants, Func<EffectCategory, ActionResult> random,
+    Func<ActionResult> strike)
+{
+    public ActionResult StartGiants() => giants();
+    public ActionResult StartStrike() => strike();
+    public ActionResult StartRandom(EffectCategory category) => random(category);
+}
+
+internal sealed class DonationAction(GameAction key, string description, Func<TemporaryCommands, ActionResult> execute,
     string success, string noTarget, string reason)
 {
+    public DonationAction(GameAction key, string description, Func<ActionResult> execute,
+        string success, string noTarget, string reason)
+        : this(key, description, _ => execute(), success, noTarget, reason) { }
+
     public GameAction Key { get; } = key;
     public string Description { get; } = $"{description}. Triggering donation amount. 0 = disabled.";
-    public Func<ActionResult> Execute { get; } = execute;
+    public Func<TemporaryCommands, ActionResult> Execute { get; } = execute;
     public string Success { get; } = success;
     public string NoTarget { get; } = noTarget;
     public string Reason { get; } = reason;
@@ -29,7 +41,14 @@ internal static class DonationCatalog
     {
         GameAction.DestroyBuilding => ("разрушил здание", (detail.Length == 0 ? "" : detail + ". ") + "Создание руин не подтверждено."),
         GameAction.DestroyRoads => ("разрушил часть дорог", detail),
+        GameAction.StealAllFood => ("украл еду", detail + "\nКража всей еды не подтверждена."),
+        GameAction.Riot => ("устроил бунт", detail + ". Бунт прерван."),
+        GameAction.RandomCornerstone => ("предложил краеугольный камень",
+            detail + ". Предложение добавлено, но обновление списка не подтверждено."),
+        GameAction.Giants => ("попытался превратить жителей в великанов", "Не удалось подтвердить действие эффекта целиком."),
         GameAction.RandomOre => (Get(action).Success, detail + ". Размещение остальных залежей не подтверждено."),
+        GameAction.RandomBuff or GameAction.RandomDebuff or GameAction.RandomMixed =>
+            (Get(action).NoTarget, detail + ". Не удалось подтвердить действие эффекта целиком."),
         _ => throw new ArgumentOutOfRangeException(nameof(action))
     };
 
@@ -85,8 +104,24 @@ internal static class DonationCatalog
             SpawnActions.SmallCache, "нашел клад", "попытался найти клад", "Нет свободного места для тайника."),
         new(GameAction.Riot, "Unassign all villagers from their workplaces, including firekeepers, until reassigned",
             VillagerActions.Riot, "устроил бунт", "попытался устроить бунт", "Нет жителей, назначенных на рабочие места."),
-        new(GameAction.WanderingTrader, "Bring a random glade trader to a random free spot on revealed land for 60 game seconds, without using the trading post",
-            SpawnActions.WanderingTrader, "привёл бродячего торговца", "попытался привести бродячего торговца", "Не удалось найти свободное место для торговца.")
+        new(GameAction.WanderingTrader, "Bring a random glade trader to a random free spot on revealed land for half the normal visit duration, without using the trading post",
+            SpawnActions.WanderingTrader, "привёл бродячего торговца", "попытался привести бродячего торговца", "Не удалось найти свободное место для торговца."),
+        new(GameAction.Contraband, "Choose one available building blueprint using the native wildcard picker",
+            BlueprintActions.Contraband, "доставил контрабанду", "попытался доставить контрабанду", "Нет доступных чертежей для дополнительного выбора."),
+        new(GameAction.RandomCornerstone, "Offer one random cornerstone to accept without reroll, expansion or decline",
+            CornerstoneActions.Offer, "принёс краеугольный камень", "попытался принести краеугольный камень", "Нет доступных краеугольных камней."),
+        new(GameAction.Giants, $"All villagers including newcomers: double size, +{GiantsV1.MovementPercent}% movement, +{GiantsV1.CapacityPercent}% carrying capacity (round up), -{GiantsV1.ProductionPenaltyPercent}% production speed for {GiantsV1.Seconds} game seconds. Each repeat adds {GiantsV1.Seconds} seconds without stacking modifiers",
+            effects => effects.StartGiants(), "превратил жителей в великанов", "не смог превратить жителей в великанов", "Нет живых жителей."),
+        new(GameAction.RandomBuff, "Apply one random available temporary buff", effects => effects.StartRandom(EffectCategory.Buff),
+            "благословил поселение", "попытался благословить поселение", "Сейчас нет доступных положительных эффектов."),
+        new(GameAction.RandomDebuff, "Apply one random available temporary debuff", effects => effects.StartRandom(EffectCategory.Debuff),
+            "проклял поселение", "попытался проклясть поселение", "Сейчас нет доступных отрицательных эффектов."),
+        new(GameAction.RandomMixed, "Древний ритуал: один случайный временный эффект с преимуществом и штрафом",
+            effects => effects.StartRandom(EffectCategory.Mixed), "провёл древний ритуал",
+            "попытался провести древний ритуал", "Сейчас нет доступных эффектов для ритуала."),
+        new(GameAction.Strike, "Забастовка: 50–100% доступных поселенцев прекращают работу на 3 игровые минуты. При повторе присоединяются остальные, время обновляется до 3 минут",
+            effects => effects.StartStrike(), "организовал забастовку!", "попытался организовать забастовку",
+            "Нет подходящих участников или места для митинга.")
     ]);
 
     private static readonly Dictionary<GameAction, DonationAction> ByKey = All.ToDictionary(item => item.Key);

@@ -51,6 +51,7 @@ namespace BepInEx.Configuration
     {
         private T _value;
         public event EventHandler SettingChanged;
+        public bool Subscribed => SettingChanged != null;
         public T Value
         {
             get => _value;
@@ -82,6 +83,21 @@ namespace BepInEx.Configuration
         public void Save() {}
     }
 }
+namespace Eremite.View.HUD
+{
+    public class RewardPickPopup
+    {
+        public bool State;
+        public Control skipButton = new(), rerollButton = new(), extendSlot = new(), closeButton = new();
+        public void Rebuild() { }
+    }
+    public class Control
+    {
+        public Control gameObject => this;
+        public bool activeSelf = true;
+        public void SetActive(bool active) => activeSelf = active;
+    }
+}
 namespace Eremite.Services
 {
     public class TimeScaleService
@@ -91,6 +107,18 @@ namespace Eremite.Services
     }
     public class GameServices
     {
+        public TradeCheck TradeService = new();
+        public RaceCheck RacesService = new();
+        public object RainpunkService = new(), HostilityService = new(), ResolveService = new(), WorkplacesService = new();
+        public StorageService StorageService = new();
+        public GameTimeService GameTimeService = new();
+        public Conditions ConditionsService = new();
+        public PerksService PerksService = new();
+        public GameModelService GameModelService = new();
+        public VillagersService VillagersService = new();
+        public EffectsService EffectsService = new();
+        public IStateService StateService = new State();
+        public void CreateServices() { }
         public object TimeScaleService = new TimeScaleService();
     }
 }
@@ -126,13 +154,19 @@ namespace AtS.GGintegration.Game
         public static int Awards, Notifications, Created;
         public static Action AfterAward;
         public static bool FailNext;
-        public GameBridge() => Created++;
+        private readonly TemporaryCommands _effects;
+        internal GameBridge(TemporaryCommands effects)
+        {
+            _effects = effects;
+            Created++;
+        }
         public static bool FailNews, NoTarget;
         public static bool FailAfterRemoval;
         public static string LastNews, LastTooltip;
+        public static UnityEngine.Sprite LastIcon;
         internal static readonly List<GameAction> Thefts = new();
         public static readonly List<int> Destroyed = new();
-        internal ActionResult Execute(GameAction action) => DonationCatalog.Get(action).Execute();
+        internal ActionResult Execute(GameAction action) => DonationCatalog.Get(action).Execute(_effects);
     }
 
     internal static class StorageActions
@@ -199,6 +233,16 @@ namespace AtS.GGintegration.Game
         }
     }
 
+    internal static class CornerstoneActions
+    {
+        public static bool IsDonation(bool state) => state;
+        public static ActionResult Offer() => ActionResult.Applied("Сети");
+    }
+    internal static class BlueprintActions
+    {
+        public static ActionResult Contraband() => ActionResult.Applied("Выберите один из доступных чертежей.");
+    }
+
     internal static class TradeActions
     {
         public static ActionResult CallTrader() => GameBridge.NoTarget ? ActionResult.NoTarget : ActionResult.Applied();
@@ -211,7 +255,16 @@ namespace AtS.GGintegration.Game
         public static ActionResult Exile() => throw new NotSupportedException();
     }
 }
-namespace UnityEngine { public class Sprite { } }
+namespace UnityEngine
+{
+    public class Sprite : Object
+    {
+        public Texture2D texture;
+        public static Sprite Create(Texture2D tex, Rect rect, Vector2 pivot, float ppu) =>
+            rect.width == 128 && rect.height == 128 && pivot == new Vector2(.5f, .5f) && ppu == 50
+                ? new Sprite { texture = tex } : null;
+    }
+}
 namespace Eremite
 {
     public interface IBroadcaster { }
@@ -229,7 +282,8 @@ namespace Eremite.Services
     using AtS.GGintegration.Game;
     public static class Serviceable
     {
-        public static object Settings = new();
+        public static DlcCheck DLCsService = new();
+        public static Eremite.Model.Settings Settings = new();
         public static NewsDouble NewsService = new();
     }
     public class NewsDouble
@@ -238,11 +292,13 @@ namespace Eremite.Services
         {
             if (GameBridge.FailNews) throw new InvalidOperationException("news failed");
             GameBridge.LastNews = title;
+            GameBridge.LastIcon = icon;
             GameBridge.LastTooltip = description;
             GameBridge.Notifications++;
         }
     }
 }
+#if !MOCK_PAYMENTS
 namespace AtS.GGintegration.GoodGame
 {
     internal sealed class ChatSocket : IChatSocket
@@ -297,3 +353,4 @@ namespace AtS.GGintegration.GoodGame
         }
     }
 }
+#endif

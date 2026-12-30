@@ -150,14 +150,36 @@ internal static class StorageActions
         var settings = Serviceable.Settings;
         if (storage == null || settings == null || settings.Goods == null) return ActionResult.Unavailable;
         var stolen = new List<Good>();
-        foreach (var model in Candidates(settings, GameAction.StealAllFood))
+        var owner = Eremite.GameMB.StateService;
+        bool Current() => ReferenceEquals(owner, Eremite.GameMB.StateService) &&
+            ReferenceEquals(storage, GameService.StorageService) && ReferenceEquals(settings, Serviceable.Settings);
+        try
         {
-            if (model == null) continue;
-            var amount = storage.GetAmount(model.Name);
-            if (amount <= 0) continue;
-            var good = new Good(model.Name, amount);
-            storage.Remove(good, StorageOperationType.Other);
-            stolen.Add(good);
+            foreach (var model in Candidates(settings, GameAction.StealAllFood))
+            {
+                if (model == null) continue;
+                var name = model.Name;
+                var amount = storage.GetAmount(name);
+                if (amount <= 0) continue;
+                var good = new Good(name, amount);
+                try { storage.Remove(good, StorageOperationType.Other); }
+                catch
+                {
+                    // A callback may fail after debiting stock. Never infer a delta from a new owner.
+                    if (Current())
+                    {
+                        var left = storage.GetAmount(name);
+                        if (left >= 0 && left < amount) stolen.Add(new Good(name, amount - left));
+                    }
+                    throw;
+                }
+                stolen.Add(good);
+                if (!Current()) return ActionResult.Partial("Storage owner changed", goods: stolen.ToArray());
+            }
+        }
+        catch (System.Exception ex)
+        {
+            return stolen.Count == 0 ? ActionResult.Failed(ex.ToString()) : ActionResult.Partial(ex.ToString(), goods: stolen.ToArray());
         }
         return stolen.Count == 0 ? ActionResult.NoTarget : ActionResult.Transferred(stolen.ToArray());
     }
